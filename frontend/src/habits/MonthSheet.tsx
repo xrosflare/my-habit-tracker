@@ -1,4 +1,6 @@
 import type { Habit } from '../api/types'
+import { Sheet, SheetArrow } from '../components/Sheet'
+import sheet from '../components/Sheet.module.css'
 import {
   addMonths,
   daysIn,
@@ -35,38 +37,36 @@ export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }:
   const title = `${formatMonth(month)} de ${month.slice(0, 4)}`
 
   return (
-    <section className={styles.sheet} aria-label={`Calendário de ${title}`} aria-busy={calendar.status === 'loading'}>
-      <div className={styles.band}>
-        <h1 className={styles.month}>
+    <Sheet
+      label={`Calendário de ${title}`}
+      busy={calendar.status === 'loading'}
+      title={
+        <>
           {formatMonth(month)} <span className={styles.year}>{month.slice(0, 4)}</span>
-        </h1>
-        <div className={styles.nav}>
+        </>
+      }
+      nav={
+        <>
           {!isCurrent && (
-            <button type="button" className={styles.navText} onClick={() => onChangeMonth(monthOf(today))}>
+            <button type="button" className={sheet.text} onClick={() => onChangeMonth(monthOf(today))}>
               Mês atual
             </button>
           )}
-          <button
-            type="button"
-            className={styles.navIcon}
-            aria-label="Mês anterior"
+          <SheetArrow
+            direction="left"
+            label="Mês anterior"
             disabled={month === FIRST_MONTH}
             onClick={() => onChangeMonth(addMonths(month, -1))}
-          >
-            <Chevron direction="left" />
-          </button>
-          <button
-            type="button"
-            className={styles.navIcon}
-            aria-label="Próximo mês"
+          />
+          <SheetArrow
+            direction="right"
+            label="Próximo mês"
             disabled={isCurrent}
             onClick={() => onChangeMonth(addMonths(month, 1))}
-          >
-            <Chevron direction="right" />
-          </button>
-        </div>
-      </div>
-
+          />
+        </>
+      }
+    >
       <div className={styles.weekdays} aria-hidden="true">
         {WEEKDAYS.map((name) => (
           <span key={name}>{name}</span>
@@ -89,7 +89,7 @@ export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }:
         ))}
         <Blanks count={6 - weekdayOf(days[days.length - 1])} />
       </ol>
-    </section>
+    </Sheet>
   )
 }
 
@@ -145,21 +145,6 @@ function PenCircle() {
         stroke="currentColor"
         strokeWidth="2.75"
         strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function Chevron({ direction }: { direction: 'left' | 'right' }) {
-  return (
-    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-      <path
-        d={direction === 'left' ? 'M10 3 5 8l5 5' : 'm6 3 5 5-5 5'}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   )
