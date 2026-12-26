@@ -18,7 +18,8 @@ export function YearBars({ months, color }: { months: MonthSummary[]; color: Hab
             <span className={styles.bar} style={{ height: `${((count ?? 0) / FULL_MONTH) * 100}%` }} />
           </span>
           <span className={styles.label} aria-hidden="true">
-            {formatMonthShort(month)}
+            {formatMonthShort(month).charAt(0)}
+            <span className={styles.rest}>{formatMonthShort(month).slice(1)}</span>
           </span>
           <span className="visually-hidden">
             {formatMonth(month)}: {count === null ? 'sem registro' : times(count)}

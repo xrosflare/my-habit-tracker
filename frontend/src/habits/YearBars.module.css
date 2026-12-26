@@ -57,3 +57,10 @@
     font-size: 0.75rem;
   }
 }
+
+/* Nos celulares mais estreitos (280 px) três letras não cabem: fica a primeira. */
+@media (max-width: 19rem) {
+  .rest {
+    display: none;
+  }
+}
