@@ -4,7 +4,8 @@
 
 Controle de hábitos com cara de folhinha de parede. A pessoa cadastra um
 hábito, diz quantas vezes por semana pretende fazer e carimba no calendário os
-dias em que fez. O painel "Esta semana" mostra quanto falta para cada meta.
+dias em que fez. O painel "Esta semana" mostra quanto falta para cada meta, e a
+"Visão do ano", quantas vezes cada hábito foi feito mês a mês.
 
 | Pasta       | O que é                                                          |
 | ----------- | ---------------------------------------------------------------- |
@@ -60,6 +61,9 @@ ligada; sem ela, ninguém entra até o login da Central existir.
   semana vai de domingo a sábado.
 - Cada hábito tem **no máximo uma marca por dia**.
 - Dá para marcar hoje e dias passados; dias futuros ficam bloqueados.
+- A "Visão do ano" mostra, por hábito, a data de criação, as vezes em cada mês,
+  no ano e no total. Marcar um dia de antes da criação também conta. As barras
+  têm a mesma escala (31 dias) em todos os hábitos.
 - Mudar a meta vale para todas as semanas, inclusive as passadas.
 - Excluir um hábito apaga também os dias marcados.
 
@@ -94,6 +98,7 @@ outra responde 404.
 | POST   | `/habits`                  | sessão  | Cria (`name`, `weeklyGoal` de 1 a 7, `color`)        |
 | PATCH  | `/habits/:id`              | sessão  | Altera qualquer um dos três campos                   |
 | DELETE | `/habits/:id`              | sessão  | Exclui o hábito e as marcas                          |
+| GET    | `/habits/history`          | sessão  | Data de criação e dias feitos por mês de cada hábito |
 | GET    | `/habits/checks?from&to`   | sessão  | Dias marcados no intervalo (`AAAA-MM-DD`, até 62 dias) |
 | PUT    | `/habits/:id/checks/:date` | sessão  | Marca o dia (repetir não duplica)                    |
 | DELETE | `/habits/:id/checks/:date` | sessão  | Desmarca o dia                                       |
