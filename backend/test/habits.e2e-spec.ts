@@ -1,0 +1,159 @@
+/**
+ * Hábitos e marcas contra o PostgreSQL do .env. Requer o banco rodando
+ * (`npm run db:up` na raiz) e DEV_LOGIN_ENABLED=true. Cria hábitos com nome
+ * próprio e os apaga no fim: os de quem desenvolve ficam como estavam.
+ */
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import type {
+  HabitCheckResponse,
+  HabitResponse,
+} from '../src/habits/habit.response.js';
+import { createApp, signInAs, type Session } from './app.js';
+
+const suffix = Date.now().toString(36);
+
+describe('Hábitos (e2e)', () => {
+  let app: NestExpressApplication;
+  let ana: Session;
+  let bruno: Session;
+  const created: { session: Session; id: string }[] = [];
+
+  /** Requisição já com o cookie da sessão. */
+  const as = (
+    session: Session,
+    method: 'get' | 'post' | 'patch' | 'put' | 'delete',
+    path: string,
+  ) =>
+    request(app.getHttpServer())
+      [method](`/api/habits${path}`)
+      .set('Cookie', session.cookie);
+
+  const createHabit = async (
+    session: Session,
+    name: string,
+  ): Promise<HabitResponse> => {
+    const response = await as(session, 'post', '')
+      .send({ name: `${name} ${suffix}`, weeklyGoal: 3, color: 'blue' })
+      .expect(201);
+    const habit = response.body as HabitResponse;
+    created.push({ session, id: habit.id });
+    return habit;
+  };
+
+  const checksOf = async (session: Session, habitId: string) => {
+    const response = await as(
+      session,
+      'get',
+      '/checks?from=2026-01-01&to=2026-01-31',
+    ).expect(200);
+    return (response.body as HabitCheckResponse[])
+      .filter((check) => check.habitId === habitId)
+      .map((check) => check.date);
+  };
+
+  beforeAll(async () => {
+    app = await createApp();
+    ana = await signInAs(app, 'ana');
+    bruno = await signInAs(app, 'bruno');
+  });
+
+  afterAll(async () => {
+    for (const { session, id } of created) {
+      await as(session, 'delete', `/${id}`);
+    }
+    await app.close();
+  });
+
+  it('cria, lista, edita e exclui', async () => {
+    const habit = await createHabit(ana, 'e2e ciclo');
+    expect(habit).toEqual({
+      id: habit.id,
+      name: `e2e ciclo ${suffix}`,
+      weeklyGoal: 3,
+      color: 'blue',
+    });
+
+    const edited = await as(ana, 'patch', `/${habit.id}`)
+      .send({ weeklyGoal: 5, color: 'pink' })
+      .expect(200);
+    expect(edited.body).toEqual({ ...habit, weeklyGoal: 5, color: 'pink' });
+
+    const list = await as(ana, 'get', '').expect(200);
+    expect(list.body).toContainEqual(edited.body);
+
+    await as(ana, 'delete', `/${habit.id}`).expect(204);
+    await as(ana, 'patch', `/${habit.id}`).send({ weeklyGoal: 1 }).expect(404);
+  });
+
+  it('recusa corpo inválido (400) e nome repetido (409)', async () => {
+    const habit = await createHabit(ana, 'e2e nome');
+
+    const invalid = await as(ana, 'post', '')
+      .send({ name: ' ', weeklyGoal: 8, color: 'green' })
+      .expect(400);
+    const text = JSON.stringify(invalid.body);
+    expect(text).toContain('Informe o nome do hábito');
+    expect(text).toContain('A meta deve ser de 1 a 7 vezes por semana');
+    expect(text).toContain('Escolha uma das cores da lista');
+
+    const repeated = await as(ana, 'post', '')
+      .send({ name: habit.name, weeklyGoal: 1, color: 'teal' })
+      .expect(409);
+    expect((repeated.body as { message: string }).message).toBe(
+      'Você já tem um hábito com esse nome',
+    );
+  });
+
+  it('marca e desmarca o dia; repetir não duplica nem falha', async () => {
+    const { id } = await createHabit(ana, 'e2e marcas');
+
+    await as(ana, 'put', `/${id}/checks/2026-01-10`).expect(204);
+    await as(ana, 'put', `/${id}/checks/2026-01-10`).expect(204);
+    await as(ana, 'put', `/${id}/checks/2026-01-31`).expect(204);
+    await as(ana, 'put', `/${id}/checks/2026-02-01`).expect(204);
+    expect(await checksOf(ana, id)).toEqual(['2026-01-10', '2026-01-31']);
+
+    await as(ana, 'delete', `/${id}/checks/2026-01-10`).expect(204);
+    await as(ana, 'delete', `/${id}/checks/2026-01-10`).expect(204);
+    expect(await checksOf(ana, id)).toEqual(['2026-01-31']);
+  });
+
+  it('recusa dia futuro, data inválida e intervalo grande demais', async () => {
+    const { id } = await createHabit(ana, 'e2e datas');
+
+    const future = await as(ana, 'put', `/${id}/checks/2999-01-01`).expect(400);
+    expect(JSON.stringify(future.body)).toContain(
+      'Não dá para marcar um dia que ainda não chegou',
+    );
+    await as(ana, 'put', `/${id}/checks/2026-02-30`).expect(400);
+    await as(ana, 'get', '/checks?from=2026-01-01&to=2026-12-31').expect(400);
+    await as(ana, 'get', '/checks').expect(400);
+  });
+
+  it('ninguém vê nem mexe no hábito de outra pessoa', async () => {
+    const habit = await createHabit(ana, 'e2e privado');
+    await as(ana, 'put', `/${habit.id}/checks/2026-01-10`).expect(204);
+
+    const list = await as(bruno, 'get', '').expect(200);
+    expect((list.body as HabitResponse[]).map((item) => item.id)).not.toContain(
+      habit.id,
+    );
+    expect(await checksOf(bruno, habit.id)).toEqual([]);
+
+    const day = `/${habit.id}/checks/2026-01-10`;
+    await as(bruno, 'patch', `/${habit.id}`).send({ name: 'x' }).expect(404);
+    await as(bruno, 'put', day).expect(404);
+    await as(bruno, 'delete', day).expect(404);
+    await as(bruno, 'delete', `/${habit.id}`).expect(404);
+    expect(await checksOf(ana, habit.id)).toEqual(['2026-01-10']);
+  });
+
+  it('duas pessoas podem ter hábitos com o mesmo nome', async () => {
+    const mine = await createHabit(ana, 'e2e igual');
+    const theirs = await createHabit(bruno, 'e2e igual');
+
+    expect(theirs.name).toBe(mine.name);
+    expect(theirs.id).not.toBe(mine.id);
+  });
+});
