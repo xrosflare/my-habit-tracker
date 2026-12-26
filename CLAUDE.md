@@ -74,7 +74,7 @@ usuários fictícios para escolher, sem senha.
   gravação (`writes`): não grave por fora dele.
 - Identidade: folhinha de parede. Folha branca, faixa azul de caneta, números na
   Sofia Sans Extra Condensed (`--font-display`), hoje circulado à caneta, hábito
-  como carimbo com a inicial. Use os tokens de `src/index.css`; nada de cor fixa
+  como carimbo com a imagem escolhida ou a inicial. Use os tokens de `src/index.css`; nada de cor fixa
   em CSS de componente, e todo token de cor existe nos dois temas.
 - Cores de status: **verde** (`--ok`; `--ok-mark` e `--ok-text` sobre a folha) é
   tudo certo, ligado, selecionado ou meta batida; **âmbar** (`--attention`) é
@@ -83,6 +83,10 @@ usuários fictícios para escolher, sem senha.
 - Cor nova de hábito: `HABIT_COLORS` no backend (`habit.entity.ts`) e no frontend
   (`api/types.ts`), `--habit-*` nos dois temas e `[data-color]` em `index.css`, e
   o nome em `HabitDialog.tsx`. Componentes usam só `var(--tint)`.
+- Imagem nova de hábito: `HABIT_ICONS` no backend (`habit.entity.ts`) e no
+  frontend (`api/types.ts`), com o desenho (lucide) e o nome em
+  `src/habits/habitIcons.ts`. O banco guarda o que a imagem representa
+  (`water`), não o nome do desenho. Sem imagem (`null`), fica a inicial.
 - Toda ação passa por `toast.action` (`src/toast/`): espera âmbar depois de 1 s,
   verde ou vermelho no fim. Erro de formulário aparece ao lado do campo **e** no
   aviso. O botão em andamento fica desabilitado e diz o que faz ("Salvando…").

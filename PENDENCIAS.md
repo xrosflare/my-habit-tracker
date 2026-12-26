@@ -29,15 +29,19 @@ O que falta e foi percebido durante outras tarefas. Não é o roteiro do produto
   dados. A Central tem a mesma pendência: vale uma rotina de `pg_dump` só para
   as duas. *Origem:* criação do projeto (2026-12-26).
 
-- [ ] **Cores de hábito parecidas para quem é daltônico** (frontend). O teste da
-  paleta reprovou nos dois temas: cinza com rosa e com turquesa no claro, cinza
-  com turquesa e roxo com azul no escuro. Onde há a inicial ou o nome, não
-  atrapalha; no calendário do celular o carimbo vira um ponto sem letra e a cor
-  é a única pista. Trocar os tons de `--habit-*` em `index.css` ou dar outra
-  marca ao ponto. *Origem:* visão do ano (2026-12-26).
+- [ ] **Conferência nos navegadores automatizada** (frontend, CI). Chrome, Firefox
+  e WebKit, de 280 px a 4K, são conferidos com um roteiro do Playwright que não
+  está no repositório: nada no CI acusa uma tela quebrada num deles. Criar os
+  testes no projeto e um job no `ci.yml`, com HTTPS para o WebKit. *Origem:*
+  imagem do hábito (2026-12-26).
 
 ## Baixa
 
+- [ ] **Telas muito largas** (frontend). O conteúdo para em 84rem (1344 px): num
+  monitor 4K sem ampliação do sistema, ocupa pouco mais de um terço da largura
+  e fica pequeno. Nada quebra, mas dá para crescer a letra e a folha a partir de
+  2560 px. Em `AppShell`, `CalendarPage` e `YearPage`. *Origem:* imagem do hábito
+  (2026-12-26).
 - [ ] **Histórico da meta** (backend). Mudar a meta de um hábito muda também a
   leitura das semanas passadas: "3 de 3" vira "3 de 5". Só importa quando houver
   relatório de semanas anteriores. Em `habits.weekly_goal`. *Origem:* criação do
