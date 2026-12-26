@@ -13,7 +13,7 @@ Nenhuma lição ainda.
 
 ## Testes e banco
 
-Nenhuma lição ainda.
+- [e2e em paralelo no mesmo banco](testes-e2e-paralelo-mesmo-banco.md): arquivos que dividem o banco rodam um por vez; o mesmo commit verde numa branch e vermelho em outra é interferência entre testes, não azar.
 
 ## Git e ferramentas
 

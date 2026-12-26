@@ -60,6 +60,8 @@ globais (`describe`, `vi`) não precisam de import; no frontend, importe de
   `getByLabelText`).
 - No e2e, dê nome próprio ao que criar e apague no fim: o banco local tem dados
   de quem desenvolve. Não suponha banco vazio nem contagem fixa.
+- Os arquivos e2e rodam um por vez (`fileParallelism: false`), porque dividem o
+  mesmo banco. Não ligue o paralelismo sem dar um banco a cada arquivo.
 - Ao testar uma regra importante, estrague a linha, veja o teste falhar e
   desfaça.
 
