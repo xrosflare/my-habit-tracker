@@ -3,7 +3,7 @@ import type { User } from './user.entity.js';
 export interface UserResponse {
   id: string;
   name: string;
-  username: string;
+  username: string | null;
 }
 
 export function toUserResponse(user: User): UserResponse {

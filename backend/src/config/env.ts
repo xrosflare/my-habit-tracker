@@ -109,22 +109,11 @@ const baseEnvSchema = databaseEnvSchema.extend({
   /** Validade máxima da sessão, mesmo em uso. */
   SESSION_ABSOLUTE_TTL: duration('SESSION_ABSOLUTE_TTL').default('12h'),
 
-  /** Entrada provisória, sem senha: sai quando o login pela Central entrar. */
-  DEV_LOGIN_ENABLED: z.stringbool().default(false),
-
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 });
 
 /** Regras entre variáveis: os prazos da sessão precisam ser coerentes. */
 export const envSchema = baseEnvSchema.superRefine((env, ctx) => {
-  if (env.NODE_ENV === 'production' && env.DEV_LOGIN_ENABLED) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['DEV_LOGIN_ENABLED'],
-      message:
-        'DEV_LOGIN_ENABLED deixa qualquer pessoa entrar sem senha e não é permitido com NODE_ENV=production',
-    });
-  }
   const idle = durationToMs(env.SESSION_IDLE_TTL);
   if (idle <= SESSION_TOUCH_INTERVAL_MS) {
     ctx.addIssue({

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const devLoginSchema = z.object({
-  userId: z.uuid({ error: 'Escolha um dos usuários da lista' }),
+/** Corpo do aviso de saída da Central (formulário, como manda o protocolo). */
+export const backchannelLogoutSchema = z.object({
+  logout_token: z.string().min(1, 'Falta o logout_token'),
 });
-export type DevLoginDto = z.infer<typeof devLoginSchema>;
+export type BackchannelLogoutDto = z.infer<typeof backchannelLogoutSchema>;

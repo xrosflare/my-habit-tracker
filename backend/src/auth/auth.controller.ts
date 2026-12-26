@@ -1,41 +1,87 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { CurrentUser, Public } from '@nestjs/authentication';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Post,
+  Query,
+  Redirect,
+} from '@nestjs/common';
+import {
+  Authenticate,
+  CurrentSession,
+  CurrentUser,
+  Public,
+  type SessionRecord,
+} from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
+import { SkipThrottle } from '@nestjs/throttler';
 import { User } from '../users/user.entity.js';
 import { toUserResponse, type UserResponse } from '../users/user.response.js';
-import { devLoginSchema, type DevLoginDto } from './auth.schemas.js';
-import { AuthService, type AuthOptions } from './auth.service.js';
+import {
+  backchannelLogoutSchema,
+  type BackchannelLogoutDto,
+} from './auth.schemas.js';
+import { AuthService } from './auth.service.js';
 
+/** Entrada, sessão e saída, no contrato do INTEGRACAO.md da Central. */
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  /** Usuários que a tela de entrada pode oferecer. */
+  /** Navegação: manda à Central, que pede a senha só se precisar. */
   @Public()
-  @Get('options')
-  options(): Promise<AuthOptions> {
-    return this.auth.options();
+  @Get('oidc/central/login')
+  @Redirect()
+  login(@Query('redirectTo') redirectTo?: string): Promise<{ url: string }> {
+    return this.auth.startLogin(redirectTo);
   }
 
-  /** Entra como um dos usuários de desenvolvimento (só com DEV_LOGIN_ENABLED=true). */
+  /** Navegação: a Central devolve a pessoa aqui, com um código de uso único. */
   @Public()
-  @Post('dev-login')
-  @HttpCode(200)
-  devLogin(
-    @Body({ schema: devLoginSchema }) body: DevLoginDto,
-  ): Promise<UserResponse> {
-    return this.auth.devLogin(body.userId);
+  @Get('oidc/central/callback')
+  @Redirect()
+  callback(@Query() query: Record<string, unknown>): Promise<{ url: string }> {
+    return this.auth.finishLogin(query);
   }
 
   /**
-   * Encerra a sessão deste navegador. Pública para que sair com a sessão já
-   * vencida também responda 204 (e apague o cookie que sobrou).
+   * A Central avisa que um login acabou. Pública, mas só o aviso assinado por
+   * ela tem efeito. Fora do limite de requisições: uma saída em massa vem toda
+   * do mesmo endereço.
    */
   @Public()
-  @Post('logout')
+  @SkipThrottle()
+  @Post('backchannel-logout')
   @HttpCode(204)
-  logout(): Promise<void> {
-    return this.auth.logout();
+  @Header('Cache-Control', 'no-store')
+  backchannelLogout(
+    @Body({ schema: backchannelLogoutSchema }) body: BackchannelLogoutDto,
+  ): Promise<void> {
+    return this.auth.backchannelLogout(body.logout_token);
+  }
+
+  /**
+   * Encerra a sessão deste navegador e diz para onde ir (a saída da Central).
+   * Sessão opcional, para que sair com ela já vencida também funcione.
+   */
+  @Authenticate({ optional: true })
+  @Can.Anyone()
+  @Post('logout')
+  @HttpCode(200)
+  logout(
+    @CurrentSession() session: SessionRecord | null,
+  ): Promise<{ redirectTo: string }> {
+    return this.auth.logout(session);
+  }
+
+  /** Atalho do cabeçalho: o portal da Central. */
+  @Public()
+  @Get('central')
+  @Redirect()
+  central(): { url: string } {
+    return { url: this.auth.centralUrl() };
   }
 
   /** Dados do usuário da sessão. */

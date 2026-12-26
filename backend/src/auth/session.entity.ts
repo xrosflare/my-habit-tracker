@@ -8,12 +8,13 @@ import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 @Entity({ name: 'sessions' })
 @Index('idx_sessions_user_id', ['userId'])
 @Index('idx_sessions_expires_at', ['expiresAt'])
+@Index('idx_sessions_central_sid', ['centralSid'])
 export class SessionEntity {
   @PrimaryColumn({ type: 'text' })
   id: string;
 
   /**
-   * Id do usuário. Texto, sem chave estrangeira: o contrato de testes do
+   * Id do usuário (o `sub` da Central). Texto, sem chave estrangeira: o contrato de testes do
    * pacote usa ids que não são UUID, e um usuário excluído já tem a sessão
    * recusada no `SessionAuth` (e apagada) na requisição seguinte.
    */
@@ -37,4 +38,22 @@ export class SessionEntity {
 
   @Column({ type: 'jsonb', nullable: true })
   metadata: Record<string, unknown> | null;
+
+  /**
+   * O login da Central que sustenta esta sessão (`CentralLogin`). Nunca sai do
+   * backend: nem o `SessionRecord` do pacote o leva. Os tokens não abrem nada
+   * sozinhos: renovar exige também o CENTRAL_CLIENT_SECRET.
+   */
+  @Column({ name: 'central_sid', type: 'text', nullable: true })
+  centralSid: string | null;
+
+  @Column({ name: 'id_token', type: 'text', nullable: true })
+  idToken: string | null;
+
+  @Column({ name: 'refresh_token', type: 'text', nullable: true })
+  refreshToken: string | null;
+
+  /** Última vez que a Central confirmou o login. */
+  @Column({ name: 'checked_at', type: 'timestamptz', nullable: true })
+  checkedAt: Date | null;
 }

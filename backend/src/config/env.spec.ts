@@ -85,22 +85,6 @@ describe('validateEnv', () => {
     ).toBeUndefined();
   });
 
-  it('recusa a entrada sem senha em produção', () => {
-    expect(() =>
-      validateEnv({
-        ...required,
-        NODE_ENV: 'production',
-        DEV_LOGIN_ENABLED: 'true',
-      }),
-    ).toThrow(/DEV_LOGIN_ENABLED deixa qualquer pessoa entrar sem senha/);
-  });
-
-  it('aceita a entrada sem senha fora de produção', () => {
-    const env = validateEnv({ ...required, DEV_LOGIN_ENABLED: 'true' });
-
-    expect(env.DEV_LOGIN_ENABLED).toBe(true);
-  });
-
   it.each(['2', 'duas horas', '0h', '-1h'])(
     'recusa o prazo de sessão "%s"',
     (value) => {

@@ -5,7 +5,10 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module.js';
 import './auth/authentication.types.js';
+import { CENTRAL } from './auth/auth.service.js';
 import { SESSION_COOKIE } from './auth/session-auth.provider.js';
+import { CENTRAL_FETCH } from './central/central.fetch.js';
+import { CentralModule } from './central/central.module.js';
 import { validateEnv, type Env } from './config/env.js';
 import { buildDataSourceOptions } from './database/database.options.js';
 import { HabitsModule } from './habits/habits.module.js';
@@ -37,10 +40,15 @@ import { UsersModule } from './users/users.module.js';
       }),
     }),
 
+    CentralModule,
+
     // A ordem importa: autenticação → autorização → rate limit (guards globais).
     AuthenticationModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => ({
+      inject: [ConfigService, CENTRAL_FETCH],
+      useFactory: (
+        config: ConfigService<Env, true>,
+        centralFetch: typeof fetch,
+      ) => ({
         // Sessão no servidor, em cookie HttpOnly: sair encerra na hora, e ela
         // também acaba depois de SESSION_IDLE_TTL sem uso ou de
         // SESSION_ABSOLUTE_TTL desde o login. As sessões ficam no PostgreSQL
@@ -51,6 +59,23 @@ import { UsersModule } from './users/users.module.js';
           absoluteTtl: config.get('SESSION_ABSOLUTE_TTL', { infer: true }),
           // Páginas de outra origem que podem usar o cookie (as mesmas do CORS).
           trustedOrigins: config.get('CORS_ORIGINS', { infer: true }),
+        },
+        // Login pela Central: OpenID Connect com PKCE. O pacote confere a
+        // assinatura do ID token, `iss`, `aud`, `exp` e `nonce`.
+        oidc: {
+          callbackUrl: `${config.get('APP_URL', { infer: true })}/api/auth/oidc/:provider/callback`,
+          providers: {
+            [CENTRAL]: {
+              issuer: config.get('CENTRAL_ISSUER', { infer: true }),
+              clientId: config.get('CENTRAL_CLIENT_ID', { infer: true }),
+              clientSecret: config.get('CENTRAL_CLIENT_SECRET', {
+                infer: true,
+              }),
+              scopes: ['openid', 'profile'],
+              idTokenAlgorithms: ['ES256'],
+            },
+          },
+          fetch: centralFetch,
         },
       }),
     }),

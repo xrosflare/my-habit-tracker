@@ -1,62 +1,112 @@
 import {
-  ForbiddenException,
+  BadGatewayException,
+  BadRequestException,
+  HttpException,
   Injectable,
-  NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SignInService } from '@nestjs/authentication';
+import {
+  OidcService,
+  SignInService,
+  type SessionRecord,
+} from '@nestjs/authentication';
+import { CentralClient } from '../central/central.client.js';
 import type { Env } from '../config/env.js';
-import { toUserResponse, type UserResponse } from '../users/user.response.js';
-import { UsersService } from '../users/users.service.js';
+import { centralLogin } from './central-login.js';
+import { CentralSessions } from './central-sessions.js';
 
-export const DEV_LOGIN_DISABLED = 'A escolha de usuário está desativada';
+/** Nome da Central nas rotas do login (`/auth/oidc/central/...`). */
+export const CENTRAL = 'central';
 
-/** O que a tela de entrada precisa saber antes de haver sessão. */
-export interface AuthOptions {
-  /** Usuários que podem ser escolhidos. Vazio com DEV_LOGIN_ENABLED=false. */
-  devUsers: UserResponse[];
-}
+/** Página pública do site para onde a Central devolve quem saiu. */
+export const SIGNED_OUT_PATH = '/saiu';
+
+/** Página do site que explica um login que não terminou. */
+export const LOGIN_PROBLEM_PATH = '/nao-entrou';
+
+/** Por que o login não terminou, em `?motivo=`. O site tem um texto para cada um. */
+export type LoginProblem = 'central' | 'recusado' | 'expirou';
 
 /**
- * Entrada provisória: a pessoa escolhe um dos usuários de desenvolvimento, sem
- * senha. Quando a Central tiver o login único, o que muda é só quem chama
- * `signIn` (o retorno da Central); a sessão no cookie continua igual.
+ * Entrada e saída pela Central. O fluxo do login (PKCE, `state`, `nonce` e
+ * conferência do ID token) é do `OidcService`; a sessão no cookie, do
+ * `SignInService`.
  */
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
-    private readonly users: UsersService,
+    private readonly oidc: OidcService,
     private readonly signIn: SignInService,
+    private readonly centralSessions: CentralSessions,
+    private readonly central: CentralClient,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  async options(): Promise<AuthOptions> {
-    if (!this.devLoginEnabled()) return { devUsers: [] };
-    const users = await this.users.findDevUsers();
-    return { devUsers: users.map(toUserResponse) };
+  /** Leva à Central. `redirectTo` é a página de volta; só caminhos deste site valem. */
+  startLogin(redirectTo?: string): Promise<{ url: string }> {
+    return this.orProblem(() => this.oidc.start(CENTRAL, { redirectTo }));
+  }
+
+  /** Volta da Central: confere tudo, abre a sessão e segue para a página pedida. */
+  finishLogin(query: Record<string, unknown>): Promise<{ url: string }> {
+    return this.orProblem(() =>
+      centralLogin.capture(() => this.oidc.finish(CENTRAL, query)),
+    );
   }
 
   /**
-   * Abre a sessão do usuário escolhido. O pacote apaga a sessão anterior deste
-   * navegador e recusa com 403 um pedido vindo de página de outra origem.
+   * Encerra a sessão deste navegador e devolve para onde ele vai: a saída da
+   * Central, que encerra o login em todas as aplicações. Sem sessão aqui, não há
+   * o que encerrar lá. Se a Central não responder, a sessão continua: sair só
+   * daqui deixaria a conta aberta sem a pessoa saber.
    */
-  async devLogin(userId: string): Promise<UserResponse> {
-    if (!this.devLoginEnabled()) {
-      throw new ForbiddenException(DEV_LOGIN_DISABLED);
-    }
-    const user = await this.users.findDevUser(userId);
-    if (!user) throw new NotFoundException('Usuário não encontrado');
-
-    await this.signIn.signIn(user.id, { method: 'dev' });
-    return toUserResponse(user);
-  }
-
-  /** Encerra a sessão deste navegador. Sem sessão, não há o que encerrar. */
-  async logout(): Promise<void> {
+  async logout(session: SessionRecord | null): Promise<{ redirectTo: string }> {
+    const idToken =
+      session && (await this.centralSessions.idTokenOf(session.id));
+    const redirectTo = idToken
+      ? await this.central.signOutUrl(idToken, this.appUrl(SIGNED_OUT_PATH))
+      : SIGNED_OUT_PATH;
     await this.signIn.signOut();
+    return { redirectTo };
   }
 
-  private devLoginEnabled(): boolean {
-    return this.config.get('DEV_LOGIN_ENABLED', { infer: true });
+  /** Aviso de saída da Central: a sessão cai aqui na hora. */
+  async backchannelLogout(token: string): Promise<void> {
+    const target = await this.central.readLogoutToken(token);
+    if (!target) throw new BadRequestException('Aviso de saída inválido');
+    await this.centralSessions.end(target);
   }
+
+  centralUrl(): string {
+    return this.config.get('CENTRAL_ISSUER', { infer: true });
+  }
+
+  /**
+   * O login é uma navegação: um erro em JSON deixaria a pessoa numa página de
+   * código. Ela vai para a tela que explica, e o motivo real fica no log.
+   */
+  private async orProblem(
+    step: () => Promise<{ url: string }>,
+  ): Promise<{ url: string }> {
+    try {
+      const { url } = await step();
+      return { url };
+    } catch (error) {
+      if (!(error instanceof HttpException)) throw error;
+      this.logger.warn(`Login não concluído: ${error.message}`);
+      return { url: `${LOGIN_PROBLEM_PATH}?motivo=${problemOf(error)}` };
+    }
+  }
+
+  private appUrl(path: string): string {
+    return new URL(path, this.config.get('APP_URL', { infer: true })).href;
+  }
+}
+
+function problemOf(error: HttpException): LoginProblem {
+  if (error instanceof BadGatewayException) return 'central';
+  return error instanceof BadRequestException ? 'expirou' : 'recusado';
 }
