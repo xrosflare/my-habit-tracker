@@ -1,0 +1,73 @@
+# Hábitos em containers: banco, API e frontend.
+#
+#   Tudo:              docker compose up -d --build   -> http://localhost:8090
+#   Só o banco (dev):  docker compose up -d db
+#
+# As variáveis vêm do arquivo .env na raiz (copie de .env.example).
+#
+# Portas e nomes daqui são a faixa 1 da tabela "Portas e nomes de cada
+# aplicação", no INTEGRACAO.md da Central App (8090, 3010, 5442, 5183; prefixo
+# habits). As portas da Central (8080, 3000, 5432, 5173) nunca são usadas aqui.
+
+# Fixo para não depender do nome da pasta: com outro nome, volume e rede mudariam.
+name: habits
+
+services:
+  db:
+    build: ./database
+    container_name: habits-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-habits}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-habits}
+      POSTGRES_DB: ${DB_NAME:-habits}
+    ports:
+      - "${DB_PORT:-5442}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    container_name: habits-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Sem .env, assume produção: a trava recusa a entrada sem senha. O
+      # .env.example liga o modo local (development).
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8090}
+      # O frontend (nginx) fica na frente da API: confia no IP repassado por ele.
+      TRUST_PROXY: "true"
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-habits}
+      DB_PASSWORD: ${DB_PASSWORD:-habits}
+      DB_NAME: ${DB_NAME:-habits}
+      DB_SSL: "false"
+      # Sessão: tempo sem uso que a encerra e validade máxima.
+      SESSION_IDLE_TTL: ${SESSION_IDLE_TTL:-2h}
+      SESSION_ABSOLUTE_TTL: ${SESSION_ABSOLUTE_TTL:-12h}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
+      # true mostra a escolha entre 3 usuários, sem senha (só fora de produção).
+      DEV_LOGIN_ENABLED: ${DEV_LOGIN_ENABLED:-false}
+    ports:
+      - "${BACKEND_PORT:-3010}:3000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
+    container_name: habits-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-8090}:80"
+
+volumes:
+  pgdata:
