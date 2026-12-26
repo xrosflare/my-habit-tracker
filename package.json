@@ -1,0 +1,21 @@
+{
+  "name": "habits",
+  "private": true,
+  "description": "Hábitos: calendário para acompanhar hábitos com meta semanal",
+  "scripts": {
+    "setup": "npm install --prefix backend && npm install --prefix frontend",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose stop db",
+    "dev:backend": "npm run start:dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "test:backend": "npm test --prefix backend",
+    "test:frontend": "npm test --prefix frontend",
+    "test:e2e": "npm run test:e2e --prefix backend",
+    "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  }
+}
