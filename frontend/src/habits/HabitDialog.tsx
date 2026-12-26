@@ -1,0 +1,182 @@
+import { useId, useState, type FormEvent } from 'react'
+import { ApiError } from '../api/client'
+import { HABIT_COLORS, type Habit, type HabitColor, type HabitInput } from '../api/types'
+import { Dialog } from '../components/Dialog'
+import { useToast } from '../toast/context'
+import { Stamp } from './Stamp'
+import styles from './HabitDialogs.module.css'
+
+const COLOR_NAMES: Record<HabitColor, string> = {
+  blue: 'Azul',
+  teal: 'Turquesa',
+  purple: 'Roxo',
+  pink: 'Rosa',
+  brown: 'Marrom',
+  slate: 'Grafite',
+}
+
+const GOALS = [1, 2, 3, 4, 5, 6, 7]
+const NAME_REQUIRED = 'Informe o nome do hábito'
+
+function goalText(goal: number): string {
+  if (goal === 7) return 'Todos os dias.'
+  return goal === 1 ? 'Uma vez por semana, no dia que der.' : `${goal} vezes por semana, em qualquer dia.`
+}
+
+interface HabitDialogProps {
+  /** O hábito a editar; sem ele, cria um novo. */
+  habit?: Habit
+  /** Cor sugerida para um hábito novo. */
+  suggestedColor: HabitColor
+  onSave: (input: HabitInput, id?: string) => Promise<void>
+  onRemove: (habit: Habit) => Promise<void>
+  onClose: () => void
+}
+
+export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }: HabitDialogProps) {
+  const toast = useToast()
+  const [name, setName] = useState(habit?.name ?? '')
+  const [weeklyGoal, setWeeklyGoal] = useState(habit?.weeklyGoal ?? 3)
+  const [color, setColor] = useState<HabitColor>(habit?.color ?? suggestedColor)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'saving' | 'removing' | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const id = useId()
+
+  async function handleSubmit(event: FormEvent, close: () => void) {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setError(NAME_REQUIRED)
+      toast.error('Não foi possível salvar o hábito.', { description: NAME_REQUIRED })
+      return
+    }
+    setError(null)
+    setBusy('saving')
+    try {
+      await onSave({ name: trimmed, weeklyGoal, color }, habit?.id)
+      close()
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Tente de novo.')
+      setBusy(null)
+    }
+  }
+
+  async function handleRemove(target: Habit, close: () => void) {
+    setBusy('removing')
+    try {
+      await onRemove(target)
+      close()
+    } catch {
+      // O aviso vermelho já explicou; o hábito continua aqui.
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Dialog title={habit ? 'Editar hábito' : 'Novo hábito'} onClose={onClose}>
+      {(close) => (
+        <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event, close)}>
+          <div className={styles.body}>
+            <div className={styles.field}>
+              <label htmlFor={`${id}-name`}>Qual é o hábito?</label>
+              <input
+                id={`${id}-name`}
+                className={styles.input}
+                value={name}
+                maxLength={60}
+                autoComplete="off"
+                placeholder="Academia, leitura, violão…"
+                data-autofocus
+                aria-invalid={error !== null}
+                aria-describedby={error ? `${id}-error` : undefined}
+                onChange={(event) => setName(event.target.value)}
+              />
+              {error && (
+                <p id={`${id}-error`} className={styles.error}>
+                  {error}
+                </p>
+              )}
+            </div>
+
+            <fieldset className={styles.field}>
+              <legend>Quantas vezes por semana você pretende fazer?</legend>
+              <div className={styles.goals}>
+                {GOALS.map((goal) => (
+                  <label key={goal} className={styles.goal}>
+                    <input
+                      type="radio"
+                      className="visually-hidden"
+                      name={`${id}-goal`}
+                      checked={weeklyGoal === goal}
+                      onChange={() => setWeeklyGoal(goal)}
+                    />
+                    {goal}
+                  </label>
+                ))}
+              </div>
+              <p className={styles.hint}>{goalText(weeklyGoal)}</p>
+            </fieldset>
+
+            <fieldset className={styles.field}>
+              <legend>Cor do carimbo</legend>
+              <div className={styles.colors}>
+                {HABIT_COLORS.map((option) => (
+                  <label key={option} className={styles.color} title={COLOR_NAMES[option]}>
+                    <input
+                      type="radio"
+                      className="visually-hidden"
+                      name={`${id}-color`}
+                      checked={color === option}
+                      onChange={() => setColor(option)}
+                    />
+                    <Stamp name={name} color={option} size="lg" />
+                    <span className="visually-hidden">{COLOR_NAMES[option]}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+
+          {confirming && habit ? (
+            <div className={styles.footer} role="group" aria-label="Confirmar exclusão">
+              <p className={styles.confirm}>Excluir “{habit.name}” apaga também todos os dias marcados.</p>
+              <button
+                type="button"
+                className="button button-outline"
+                disabled={busy !== null}
+                onClick={() => setConfirming(false)}
+              >
+                Manter hábito
+              </button>
+              <button
+                type="button"
+                className="button button-danger"
+                disabled={busy !== null}
+                onClick={() => void handleRemove(habit, close)}
+              >
+                {busy === 'removing' ? 'Excluindo…' : 'Excluir tudo'}
+              </button>
+            </div>
+          ) : (
+            <div className={styles.footer}>
+              {habit && (
+                <button
+                  type="button"
+                  className={`button button-danger ${styles.remove}`}
+                  disabled={busy !== null}
+                  onClick={() => setConfirming(true)}
+                >
+                  Excluir hábito
+                </button>
+              )}
+              <button type="submit" className="button button-primary" disabled={busy !== null}>
+                {busy === 'saving' ? 'Salvando…' : 'Salvar hábito'}
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+    </Dialog>
+  )
+}

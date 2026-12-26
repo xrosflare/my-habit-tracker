@@ -1,0 +1,55 @@
+import type { Habit } from '../api/types'
+import { Dialog } from '../components/Dialog'
+import { formatDay, formatWeekday } from '../lib/calendar'
+import { capitalize } from '../lib/text'
+import { StampButton } from './StampButton'
+import type { HabitCalendar } from './useHabitCalendar'
+import styles from './HabitDialogs.module.css'
+
+interface DayDialogProps {
+  day: string
+  habits: Habit[]
+  calendar: HabitCalendar
+  onClose: () => void
+  onNew: () => void
+}
+
+/** A lista de hábitos de um dia, para marcar o que foi feito. */
+export function DayDialog({ day, habits, calendar, onClose, onNew }: DayDialogProps) {
+  return (
+    <Dialog title={`${capitalize(formatWeekday(day))}, ${formatDay(day)}`} onClose={onClose}>
+      {(close) => (
+        <>
+          {habits.length === 0 ? (
+            <p className={styles.body}>Cadastre um hábito para começar a marcar os dias.</p>
+          ) : (
+            <ul className={styles.habits}>
+              {habits.map((habit) => (
+                <li key={habit.id}>
+                  <StampButton
+                    habit={habit}
+                    checked={calendar.isChecked(habit.id, day)}
+                    pending={calendar.isPending(habit.id, day)}
+                    onToggle={() => void calendar.toggle(habit, day)}
+                  >
+                    {calendar.weekCount(habit.id, day)} de {habit.weeklyGoal} na semana
+                  </StampButton>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className={styles.footer}>
+            {habits.length === 0 && (
+              <button type="button" className="button button-primary" onClick={onNew}>
+                Novo hábito
+              </button>
+            )}
+            <button type="button" className="button button-outline" onClick={close}>
+              Fechar
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  )
+}
