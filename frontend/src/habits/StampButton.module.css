@@ -1,0 +1,63 @@
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover:not(:disabled) {
+  background: var(--sheet-hover);
+}
+
+.row:disabled {
+  cursor: progress;
+}
+
+/* Feito: um aro verde (tudo certo) em volta do carimbo. */
+.slot {
+  display: grid;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  padding: 2px;
+}
+
+.row[aria-checked='true'] .slot {
+  border-color: var(--ok-mark);
+}
+
+.row:active:not(:disabled) .slot {
+  scale: 0.92;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.state {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.row[aria-checked='true'] .state {
+  color: var(--ok-text);
+}
