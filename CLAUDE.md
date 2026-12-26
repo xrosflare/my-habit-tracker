@@ -13,7 +13,8 @@ código ficam em inglês.
 - `database/`: imagem do PostgreSQL.
 - Raiz: `docker-compose.yml`, `.env.example` e scripts no `package.json`.
 - `.github/workflows/ci.yml`: lint, testes, e2e, build e teste de fumaça das
-  imagens Docker em todo push e PR.
+  imagens Docker em todo push e PR. `.github/rulesets/`: proteção da `main`, da
+  `develop` e das tags, para importar no GitHub.
 
 ## Comandos
 
@@ -117,6 +118,9 @@ Percebeu algo que falta durante outra tarefa? Anote em
 
 ## Commits e pull requests
 
+- Branches: `main` é produção e `develop` junta o que está pronto. As duas só
+  recebem pull request com o CI verde: crie `feat/*` ou `fix/*` a partir da
+  `develop` e abra o PR para ela.
 - Commits pequenos, no formato Conventional Commits com descrição em português
   (`feat(backend): ...`, `docs: ...`).
 - Sem linhas de co-autoria nem assinaturas de IA em commits e PRs.

@@ -129,6 +129,22 @@ npm run test:e2e       # API de ponta a ponta (precisa do banco: npm run db:up)
 npm run build
 ```
 
-As regras estão em [TESTES.md](TESTES.md). O CI
-([ci.yml](.github/workflows/ci.yml)) roda tudo isso a cada push e PR, e ainda
-sobe as imagens Docker em modo de produção.
+As regras estão em [TESTES.md](TESTES.md).
+
+### CI (GitHub Actions)
+
+A cada push e a cada pull request para `develop` ou `main`, o
+[workflow de CI](.github/workflows/ci.yml) roda tudo isso nas máquinas do
+GitHub e ainda sobe as imagens Docker em modo de produção para um teste de
+fumaça. Não precisa de servidor nem segredo. O resultado aparece na aba
+**Actions** e no próprio pull request.
+
+Para que nada entre na `main` nem na `develop` sem o CI verde, o repositório
+traz as regras de proteção prontas. O GitHub não as aplica sozinho: importe as
+duas uma vez, em **Settings → Rules → Rulesets → New ruleset → Import a
+ruleset**, e confirme em **Create**:
+
+| Arquivo | O que protege |
+| --- | --- |
+| [branches.json](.github/rulesets/branches.json) | `main` e `develop`: só por pull request, com os quatro jobs do CI verdes, sem apagar a branch nem `push --force` |
+| [tags.json](.github/rulesets/tags.json) | Tags `v*`: não podem ser movidas nem apagadas |

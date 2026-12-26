@@ -78,3 +78,24 @@ O `test:e2e` recompila o `backend/dist`: não rode junto com `npm run build`.
 
 No resumo, diga os testes criados, o resultado de cada comando e as lições
 registradas. O que não pôde rodar, diga que não rodou.
+
+## Integração contínua
+
+O GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda este
+mesmo checklist em todo push e em todo PR para `develop` e `main`:
+
+| Job | O que confere |
+| --- | --- |
+| Backend (lint, unitários, build) | `npm run lint`, `npm test` e `npm run build` no `backend/` |
+| Frontend (lint, testes, build) | o mesmo no `frontend/` |
+| Backend e2e | `npm run test:e2e` contra o PostgreSQL do `database/` |
+| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a entrada sem senha desligada e a proteção contra CSRF |
+
+- Um PR só está pronto com os quatro jobs verdes. Se o CI falhar, corrija na
+  mesma branch e registre a lição em `aprendizado/`.
+- A proteção das branches exige os jobs pelo nome: ao criar ou renomear um,
+  atualize [.github/rulesets/branches.json](.github/rulesets/branches.json) e
+  avise a pessoa para mudar a regra no GitHub. Nome que não existe mais trava
+  todo PR à espera dele.
+- Ao mudar scripts, versão do Node, variáveis de ambiente ou o
+  `docker-compose.yml`, confira se o `ci.yml` precisa acompanhar.
