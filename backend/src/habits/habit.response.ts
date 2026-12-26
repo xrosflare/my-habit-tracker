@@ -1,11 +1,12 @@
 import type { HabitCheck } from './habit-check.entity.js';
-import type { Habit, HabitColor } from './habit.entity.js';
+import type { Habit, HabitColor, HabitIcon } from './habit.entity.js';
 
 export interface HabitResponse {
   id: string;
   name: string;
   weeklyGoal: number;
   color: HabitColor;
+  icon: HabitIcon | null;
 }
 
 export interface HabitCheckResponse {
@@ -32,6 +33,7 @@ export function toHabitResponse(habit: Habit): HabitResponse {
     name: habit.name,
     weeklyGoal: habit.weeklyGoal,
     color: habit.color,
+    icon: habit.icon,
   };
 }
 

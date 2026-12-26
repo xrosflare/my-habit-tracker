@@ -57,6 +57,7 @@ export class HabitsService {
           name: dto.name,
           weeklyGoal: dto.weeklyGoal,
           color: dto.color,
+          icon: dto.icon ?? null,
         }),
       );
       return toHabitResponse(habit);
