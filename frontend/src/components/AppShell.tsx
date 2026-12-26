@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { NavLink } from 'react-router'
 import type { User } from '../api/types'
 import { useApiBusy } from '../api/useApiBusy'
 import { useAuth } from '../auth/context'
@@ -24,7 +25,12 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
   return (
     <>
       <header ref={setHeader} className={styles.header}>
-        <p className={styles.wordmark}>Hábitos</p>
+        <div className={styles.brand}>
+          <p className={styles.wordmark}>Hábitos</p>
+          <NavLink to="/ano" className={styles.year}>
+            Visão do ano
+          </NavLink>
+        </div>
         <div className={styles.account}>
           <ThemeToggle />
           <span className={styles.userName}>{user.name}</span>

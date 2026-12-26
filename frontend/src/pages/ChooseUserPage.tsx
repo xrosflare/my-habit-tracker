@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { authApi } from '../api/client'
 import type { User } from '../api/types'
 import { useAuth } from '../auth/context'
@@ -16,6 +17,7 @@ import styles from './ChooseUserPage.module.css'
  */
 export function ChooseUserPage() {
   const { enter } = useAuth()
+  const navigate = useNavigate()
   const toast = useToast()
   const today = useToday()
   const [users, setUsers] = useState<User[] | 'loading' | 'error'>('loading')
@@ -45,6 +47,8 @@ export function ChooseUserPage() {
 
   async function choose(user: User) {
     setEntering(user.id)
+    // Quem entra começa no mês atual, não na página em que o anterior parou.
+    void navigate('/', { replace: true })
     try {
       await enter(user.id)
       // Deu certo: a tela seguinte já é a resposta.

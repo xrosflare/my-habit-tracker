@@ -16,7 +16,9 @@ import {
   toHabitCheckResponse,
   toHabitResponse,
   type HabitCheckResponse,
+  type HabitHistoryResponse,
   type HabitResponse,
+  type MonthCount,
 } from './habit.response.js';
 import type {
   ChecksQuery,
@@ -55,6 +57,7 @@ export class HabitsService {
           name: dto.name,
           weeklyGoal: dto.weeklyGoal,
           color: dto.color,
+          icon: dto.icon ?? null,
         }),
       );
       return toHabitResponse(habit);
@@ -98,6 +101,35 @@ export class HabitsService {
       order: { date: 'ASC' },
     });
     return checks.map(toHabitCheckResponse);
+  }
+
+  /**
+   * A história de cada hábito: quando foi criado e quantos dias foi feito em
+   * cada mês, desde a primeira marca. Vem tudo de uma vez (no máximo doze
+   * linhas por ano e hábito), e a tela troca de ano sem buscar de novo.
+   */
+  async findHistory(userId: string): Promise<HabitHistoryResponse[]> {
+    const [habits, counts] = await Promise.all([
+      this.habits.find({ where: { userId }, order: { createdAt: 'ASC' } }),
+      this.checks
+        .createQueryBuilder('mark')
+        .innerJoin('mark.habit', 'habit')
+        .select('mark.habitId', 'habitId')
+        .addSelect(`to_char(mark.date, 'YYYY-MM')`, 'month')
+        .addSelect('COUNT(*)::int', 'count')
+        .where('habit.userId = :userId', { userId })
+        .groupBy('mark.habitId')
+        .addGroupBy('month')
+        .orderBy('month', 'ASC')
+        .getRawMany<MonthCount & { habitId: string }>(),
+    ]);
+    return habits.map((habit) => ({
+      ...toHabitResponse(habit),
+      createdAt: habit.createdAt.toISOString(),
+      months: counts
+        .filter((item) => item.habitId === habit.id)
+        .map(({ month, count }) => ({ month, count })),
+    }));
   }
 
   /** Marca o dia. Repetir não muda nada: continua uma marca só. */

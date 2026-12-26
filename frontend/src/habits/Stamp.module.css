@@ -1,5 +1,6 @@
+/* `--tint` vem do data-color (index.css). */
 .stamp {
-  --tint: var(--habit-slate);
+  position: relative;
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -27,22 +28,37 @@
   color: var(--on-habit);
 }
 
-.stamp[data-color='blue'] {
-  --tint: var(--habit-blue);
+.art {
+  width: 64%;
+  height: 64%;
 }
 
-.stamp[data-color='teal'] {
-  --tint: var(--habit-teal);
+/* O traço de feito sai um pouco do carimbo, por cima do vizinho; o contorno na
+   cor da folha o separa da tinta. */
+.done {
+  position: absolute;
+  z-index: 1;
+  right: -28%;
+  bottom: -22%;
+  width: 72%;
+  height: 72%;
+  overflow: visible;
+  fill: var(--ok-mark);
+  stroke: var(--sheet);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
-.stamp[data-color='purple'] {
-  --tint: var(--habit-purple);
+/* No carimbo grande, o de marcar, ele entra crescendo a partir da base, como quem risca. */
+.stamp[data-size='lg'] .done {
+  transform-origin: 25% 85%;
+  animation: done-in 220ms ease-out;
 }
 
-.stamp[data-color='pink'] {
-  --tint: var(--habit-pink);
-}
-
-.stamp[data-color='brown'] {
-  --tint: var(--habit-brown);
+@keyframes done-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
 }

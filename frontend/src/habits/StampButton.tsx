@@ -24,7 +24,14 @@ export function StampButton({ habit, checked, pending, onToggle, children }: Sta
       onClick={onToggle}
     >
       <span className={styles.slot}>
-        <Stamp name={habit.name} color={habit.color} filled={checked} size="lg" />
+        <Stamp
+          name={habit.name}
+          color={habit.color}
+          icon={habit.icon}
+          filled={checked}
+          done={checked}
+          size="lg"
+        />
       </span>
       <span className={styles.text}>
         <span className={styles.name}>{habit.name}</span>

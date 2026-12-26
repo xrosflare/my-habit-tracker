@@ -114,6 +114,39 @@
   box-shadow: 0 0 0 1px var(--ok-mark);
 }
 
+/* As imagens aparecem na tinta da cor escolhida mais abaixo. */
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: 0.375rem;
+}
+
+.icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--tint);
+  cursor: pointer;
+}
+
+.icon:hover {
+  background: var(--sheet-hover);
+}
+
+.icon:has(:checked) {
+  border-color: var(--ok-mark);
+  box-shadow: inset 0 0 0 1px var(--ok-mark);
+}
+
+.initial {
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1;
+}
+
 .colors {
   display: flex;
   flex-wrap: wrap;
@@ -138,6 +171,7 @@
 }
 
 .goal:has(:focus-visible),
+.icon:has(:focus-visible),
 .color:has(:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

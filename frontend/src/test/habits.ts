@@ -1,13 +1,13 @@
 import { vi } from 'vitest'
-import type { Habit, HabitCheck, HabitInput, User } from '../api/types'
+import type { Habit, HabitCheck, HabitHistory, HabitInput, User } from '../api/types'
 import { json } from './api'
 
 export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana' }
 export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno' }
 export const CARLA: User = { id: 'u-carla', name: 'Carla Dias', username: 'carla' }
 
-export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue' }
-export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal' }
+export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell' }
+export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal', icon: null }
 
 type Answer = () => Response | Promise<Response>
 
@@ -17,6 +17,8 @@ interface FakeServer {
   habits?: Habit[]
   /** Dias já marcados, por hábito. */
   checks?: Record<string, string[]>
+  /** Quando cada hábito foi criado; sem isso, 3 de março de 2026. */
+  createdAt?: Record<string, string>
   /** Respostas trocadas, por `'PUT /api/habits/h-gym/checks/2026-12-26'`. */
   answers?: Record<string, Answer>
 }
@@ -26,7 +28,7 @@ interface FakeServer {
  * gravar muda o que a leitura seguinte devolve. `answers` troca uma rota (para
  * simular erro ou lentidão) e pode mudar durante o teste.
  */
-export function fakeServer({ user = ANA, habits = [], checks = {}, answers = {} }: FakeServer = {}) {
+export function fakeServer({ user = ANA, habits = [], checks = {}, createdAt = {}, answers = {} }: FakeServer = {}) {
   const state = {
     user,
     habits: [...habits],
@@ -55,6 +57,19 @@ export function fakeServer({ user = ANA, habits = [], checks = {}, answers = {} 
       const habit = { id: `h-${state.habits.length + 1}`, ...(body as HabitInput) }
       state.habits.push(habit)
       return json(201, habit)
+    }
+    if (route === 'GET /api/habits/history') {
+      const history = state.habits.map((habit): HabitHistory => {
+        const months = state.checks.filter((check) => check.habitId === habit.id).map(({ date }) => date.slice(0, 7))
+        return {
+          ...habit,
+          createdAt: createdAt[habit.id] ?? '2026-03-03T12:00:00.000Z',
+          months: [...new Set(months)]
+            .sort()
+            .map((month) => ({ month, count: months.filter((item) => item === month).length })),
+        }
+      })
+      return json(200, history)
     }
     if (route === 'GET /api/habits/checks') {
       const from = url.searchParams.get('from')!

@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type {
   HabitCheckResponse,
+  HabitHistoryResponse,
   HabitResponse,
 } from '../src/habits/habit.response.js';
 import { createApp, signInAs, type Session } from './app.js';
@@ -34,7 +35,12 @@ describe('Hábitos (e2e)', () => {
     name: string,
   ): Promise<HabitResponse> => {
     const response = await as(session, 'post', '')
-      .send({ name: `${name} ${suffix}`, weeklyGoal: 3, color: 'blue' })
+      .send({
+        name: `${name} ${suffix}`,
+        weeklyGoal: 3,
+        color: 'blue',
+        icon: 'dumbbell',
+      })
       .expect(201);
     const habit = response.body as HabitResponse;
     created.push({ session, id: habit.id });
@@ -72,6 +78,7 @@ describe('Hábitos (e2e)', () => {
       name: `e2e ciclo ${suffix}`,
       weeklyGoal: 3,
       color: 'blue',
+      icon: 'dumbbell',
     });
 
     const edited = await as(ana, 'patch', `/${habit.id}`)
@@ -79,8 +86,13 @@ describe('Hábitos (e2e)', () => {
       .expect(200);
     expect(edited.body).toEqual({ ...habit, weeklyGoal: 5, color: 'pink' });
 
+    const plain = await as(ana, 'patch', `/${habit.id}`)
+      .send({ icon: null })
+      .expect(200);
+    expect(plain.body).toEqual({ ...habit, ...edited.body, icon: null });
+
     const list = await as(ana, 'get', '').expect(200);
-    expect(list.body).toContainEqual(edited.body);
+    expect(list.body).toContainEqual(plain.body);
 
     await as(ana, 'delete', `/${habit.id}`).expect(204);
     await as(ana, 'patch', `/${habit.id}`).send({ weeklyGoal: 1 }).expect(404);
@@ -90,12 +102,13 @@ describe('Hábitos (e2e)', () => {
     const habit = await createHabit(ana, 'e2e nome');
 
     const invalid = await as(ana, 'post', '')
-      .send({ name: ' ', weeklyGoal: 8, color: 'green' })
+      .send({ name: ' ', weeklyGoal: 8, color: 'green', icon: 'foguete' })
       .expect(400);
     const text = JSON.stringify(invalid.body);
     expect(text).toContain('Informe o nome do hábito');
     expect(text).toContain('A meta deve ser de 1 a 7 vezes por semana');
     expect(text).toContain('Escolha uma das cores da lista');
+    expect(text).toContain('Escolha uma das imagens da lista');
 
     const repeated = await as(ana, 'post', '')
       .send({ name: habit.name, weeklyGoal: 1, color: 'teal' })
@@ -117,6 +130,34 @@ describe('Hábitos (e2e)', () => {
     await as(ana, 'delete', `/${id}/checks/2026-01-10`).expect(204);
     await as(ana, 'delete', `/${id}/checks/2026-01-10`).expect(204);
     expect(await checksOf(ana, id)).toEqual(['2026-01-31']);
+  });
+
+  it('a história conta os dias por mês, de todos os anos, só do dono', async () => {
+    const historyOf = async (session: Session, id: string) => {
+      const response = await as(session, 'get', '/history').expect(200);
+      return (response.body as HabitHistoryResponse[]).find(
+        (item) => item.id === id,
+      );
+    };
+    const habit = await createHabit(ana, 'e2e história');
+    expect(await historyOf(ana, habit.id)).toMatchObject({ months: [] });
+
+    // Virada do ano e do mês: cada dia conta no mês dele.
+    for (const day of ['2025-12-31', '2026-01-01', '2026-01-31']) {
+      await as(ana, 'put', `/${habit.id}/checks/${day}`).expect(204);
+    }
+
+    const history = await historyOf(ana, habit.id);
+    expect(history).toMatchObject({
+      ...habit,
+      months: [
+        { month: '2025-12', count: 1 },
+        { month: '2026-01', count: 2 },
+      ],
+    });
+    expect(Date.parse(history!.createdAt)).not.toBeNaN();
+    expect(await historyOf(bruno, habit.id)).toBeUndefined();
+    await request(app.getHttpServer()).get('/api/habits/history').expect(401);
   });
 
   it('recusa dia futuro, data inválida e intervalo grande demais', async () => {

@@ -17,7 +17,8 @@ const habit = {
   name: 'Academia',
   weeklyGoal: 3,
   color: 'blue',
-  createdAt: new Date(),
+  icon: 'dumbbell',
+  createdAt: new Date('2026-03-03T12:00:00Z'),
   updatedAt: new Date(),
 } as Habit;
 
@@ -57,11 +58,59 @@ describe('HabitsService', () => {
     const { service, habits } = setup();
 
     await expect(service.findAll(USER)).resolves.toEqual([
-      { id: HABIT, name: 'Academia', weeklyGoal: 3, color: 'blue' },
+      {
+        id: HABIT,
+        name: 'Academia',
+        weeklyGoal: 3,
+        color: 'blue',
+        icon: 'dumbbell',
+      },
     ]);
     expect(habits.find).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: USER } }),
     );
+  });
+
+  it('a história junta a criação e a contagem por mês de cada hábito', async () => {
+    const { service, habits, checks } = setup();
+    const other = Object.assign({}, habit, { id: 'habito-2', name: 'Leitura' });
+    habits.find.mockResolvedValue([habit, other]);
+    const query = {
+      innerJoin: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      groupBy: vi.fn().mockReturnThis(),
+      addGroupBy: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      getRawMany: vi.fn().mockResolvedValue([
+        { habitId: HABIT, month: '2026-03', count: 4 },
+        { habitId: HABIT, month: '2026-04', count: 9 },
+      ]),
+    };
+    checks.createQueryBuilder.mockReturnValue(query as never);
+
+    await expect(service.findHistory(USER)).resolves.toEqual([
+      {
+        id: HABIT,
+        name: 'Academia',
+        weeklyGoal: 3,
+        color: 'blue',
+        icon: 'dumbbell',
+        createdAt: '2026-03-03T12:00:00.000Z',
+        months: [
+          { month: '2026-03', count: 4 },
+          { month: '2026-04', count: 9 },
+        ],
+      },
+      expect.objectContaining({ id: 'habito-2', months: [] }),
+    ]);
+    expect(habits.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: USER } }),
+    );
+    expect(query.where).toHaveBeenCalledWith('habit.userId = :userId', {
+      userId: USER,
+    });
   });
 
   it('cria o hábito para o usuário da sessão', async () => {
@@ -71,6 +120,7 @@ describe('HabitsService', () => {
       name: 'Leitura',
       weeklyGoal: 5,
       color: 'pink',
+      icon: 'book',
     });
 
     expect(habits.create).toHaveBeenCalledWith({
@@ -78,7 +128,18 @@ describe('HabitsService', () => {
       name: 'Leitura',
       weeklyGoal: 5,
       color: 'pink',
+      icon: 'book',
     });
+  });
+
+  it('sem imagem escolhida, grava o hábito sem ela', async () => {
+    const { service, habits } = setup();
+
+    await service.create(USER, { name: 'Ler', weeklyGoal: 5, color: 'pink' });
+
+    expect(habits.create).toHaveBeenCalledWith(
+      expect.objectContaining({ icon: null }),
+    );
   });
 
   it('nome repetido vira 409, ao criar e ao editar', async () => {

@@ -8,7 +8,7 @@ function stubFetch(answer: () => Response | Promise<Response>) {
   return fetchMock
 }
 
-const input = { name: 'Academia', weeklyGoal: 3, color: 'blue' } as const
+const input = { name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell' } as const
 
 afterEach(() => onUnauthorized(null))
 
@@ -42,6 +42,14 @@ describe('cliente da API', () => {
     await habitsApi.checks('2026-12-01', '2026-12-31')
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/habits/checks?from=2026-12-01&to=2026-12-31')
+  })
+
+  it('busca a história dos hábitos', async () => {
+    const fetchMock = stubFetch(() => json(200, []))
+
+    await expect(habitsApi.history()).resolves.toEqual([])
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/habits/history')
   })
 
   it('mostra a mensagem da API e tira o nome do campo das de validação', async () => {

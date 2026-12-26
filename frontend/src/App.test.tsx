@@ -153,6 +153,30 @@ describe('Calendário', () => {
     expect(toasts()[0]).toHaveTextContent('Meta da semana batida: 3 de 3.')
   })
 
+  it('o dia mostra a imagem do hábito feito, com o traço de feito', async () => {
+    fakeServer({ habits: [GYM, READING], checks: { [GYM.id]: ['2026-12-09'], [READING.id]: ['2026-12-09'] } })
+    await openCalendar()
+
+    const day = dayButton('9 de dezembro')
+    expect(day.querySelector('[data-icon="dumbbell"] svg')).toBeInTheDocument()
+    // Sem imagem escolhida, fica a inicial.
+    expect(within(day).getByText('L')).toBeInTheDocument()
+    expect(within(day).getAllByTestId('feito')).toHaveLength(2)
+    expect(within(dayButton('10 de dezembro')).queryByTestId('feito')).not.toBeInTheDocument()
+  })
+
+  it('o traço de feito aparece ao marcar e some ao desmarcar', async () => {
+    fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+    expect(within(habitRow(/Academia/)).queryByTestId('feito')).not.toBeInTheDocument()
+
+    await user.click(habitRow(/Academia/))
+    expect(await within(habitRow(/Academia/)).findByTestId('feito')).toBeInTheDocument()
+
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(within(habitRow(/Academia/)).queryByTestId('feito')).not.toBeInTheDocument())
+  })
+
   it('clicar de novo desmarca', async () => {
     const { calls } = fakeServer({ habits: [GYM], checks: { [GYM.id]: [TODAY] } })
     const user = await openCalendar()
@@ -273,10 +297,40 @@ describe('Cadastro de hábito', () => {
     expect(await screen.findByRole('checkbox', { name: /Violão/ })).toHaveTextContent('0 de 5')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(calls('POST')).toEqual([
-      { path: '/api/habits', body: { name: 'Violão', weeklyGoal: 5, color: 'teal' } },
+      { path: '/api/habits', body: { name: 'Violão', weeklyGoal: 5, color: 'teal', icon: null } },
     ])
     expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
     expect(toasts()[0]).toHaveTextContent('“Violão” criado.')
+  })
+
+  it('pergunta a imagem e usa a escolhida no hábito', async () => {
+    const { calls } = fakeServer()
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+    await user.type(screen.getByLabelText('Qual é o hábito?'), 'Tocar')
+    const images = screen.getByRole('group', { name: 'Qual imagem combina com ele?' })
+    expect(within(images).getByRole('radio', { name: 'Sem imagem' })).toBeChecked()
+    await user.click(within(images).getByRole('radio', { name: 'Violão' }))
+    expect(within(images).getByText('Violão.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    const row = await screen.findByRole('checkbox', { name: /Tocar/ })
+    expect(row.querySelector('[data-icon="guitar"] svg')).toBeInTheDocument()
+    expect(calls('POST')[0].body).toMatchObject({ name: 'Tocar', icon: 'guitar' })
+  })
+
+  it('ao editar, a imagem vem marcada e dá para voltar à inicial', async () => {
+    const { calls } = fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    expect(screen.getByRole('radio', { name: 'Halter' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Sem imagem' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    await waitFor(() => expect(within(habitRow(/Academia/)).getByText('A')).toBeInTheDocument())
+    expect(calls('PATCH')[0].body).toMatchObject({ icon: null })
   })
 
   it('sem nenhum hábito, convida a cadastrar o primeiro', async () => {
@@ -329,7 +383,7 @@ describe('Cadastro de hábito', () => {
 
     await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('1 de 1, meta batida'))
     expect(calls('PATCH')).toEqual([
-      { path: `/api/habits/${GYM.id}`, body: { name: 'Academia', weeklyGoal: 1, color: 'blue' } },
+      { path: `/api/habits/${GYM.id}`, body: { name: 'Academia', weeklyGoal: 1, color: 'blue', icon: 'dumbbell' } },
     ])
   })
 
@@ -348,6 +402,138 @@ describe('Cadastro de hábito', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(calls('DELETE')).toEqual([{ path: `/api/habits/${GYM.id}`, body: undefined }])
     expect(toasts()[0]).toHaveTextContent('“Academia” excluído.')
+  })
+})
+
+describe('Visão do ano', () => {
+  /** Abre o app direto na visão do ano e espera a folha carregar. */
+  async function openYear(search = '') {
+    window.history.replaceState(null, '', `/ano${search}`)
+    const user = userEvent.setup()
+    render(<App />)
+    await waitFor(() => expect(screen.getByRole('region', { name: /^Visão de/ })).toHaveAttribute('aria-busy', 'false'))
+    return user
+  }
+
+  const summary = (name: string) => screen.getByRole('article', { name })
+  const months = (name: string) =>
+    within(within(summary(name)).getByRole('list', { name: 'Mês a mês' })).getAllByRole('listitem')
+
+  it('o botão do cabeçalho abre o resumo de todos os hábitos', async () => {
+    fakeServer({
+      habits: [GYM, READING],
+      checks: { [GYM.id]: ['2026-03-04', '2026-03-06', '2026-12-09'], [READING.id]: ['2026-12-01'] },
+      createdAt: { [READING.id]: '2026-11-20T12:00:00.000Z' },
+    })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('link', { name: 'Visão do ano' }))
+
+    expect(await screen.findByRole('article', { name: 'Academia' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Visão do ano' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible()
+    expect(document.title).toBe('Visão de 2026 | Hábitos')
+
+    expect(summary('Academia')).toHaveTextContent('Criado em 3 de março de 2026')
+    expect(summary('Academia')).toHaveTextContent('3 vezes em 2026, 3 no total')
+    expect(months('Academia')).toHaveLength(12)
+    expect(months('Academia')[1]).toHaveTextContent('fevereiro: sem registro')
+    expect(months('Academia')[2]).toHaveTextContent('março: 2 vezes')
+    expect(months('Academia')[3]).toHaveTextContent('abril: 0 vezes')
+    expect(months('Academia')[11]).toHaveTextContent('dezembro: 1 vez')
+
+    expect(summary('Leitura')).toHaveTextContent('Criado em 20 de novembro de 2026')
+    expect(summary('Leitura')).toHaveTextContent('1 vez em 2026, 1 no total')
+  })
+
+  it('volta aos anos com história, e o total soma todos eles', async () => {
+    fakeServer({
+      habits: [GYM, READING],
+      checks: { [GYM.id]: ['2025-10-01', '2025-10-02', '2026-01-05'] },
+      createdAt: { [GYM.id]: '2025-09-10T12:00:00.000Z' },
+    })
+    const user = await openYear()
+    expect(summary('Academia')).toHaveTextContent('1 vez em 2026, 3 no total')
+    expect(screen.getByRole('button', { name: 'Próximo ano' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Ano anterior' }))
+
+    expect(screen.getByRole('heading', { name: '2025' })).toBeVisible()
+    expect(window.location.search).toBe('?ano=2025')
+    expect(summary('Academia')).toHaveTextContent('2 vezes em 2025, 3 no total')
+    // A Leitura só começou em 2026.
+    expect(screen.queryByRole('article', { name: 'Leitura' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ano anterior' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Próximo ano' }))
+    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible()
+    expect(window.location.search).toBe('')
+  })
+
+  it('"Voltar ao mês" leva ao calendário', async () => {
+    fakeServer({ habits: [GYM] })
+    const user = await openYear()
+
+    await user.click(screen.getByRole('link', { name: 'Voltar ao mês' }))
+
+    expect(await screen.findByRole('heading', { name: 'dezembro 2026' })).toBeVisible()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('conta a marca feita agora no calendário', async () => {
+    fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(habitRow(/Academia/)).toBeChecked())
+
+    await user.click(screen.getByRole('link', { name: 'Visão do ano' }))
+
+    expect(await screen.findByRole('article', { name: 'Academia' })).toHaveTextContent('1 vez em 2026, 1 no total')
+  })
+
+  it.each(['?ano=2027', '?ano=abc'])('URL %s mostra o ano atual', async (search) => {
+    fakeServer({ habits: [GYM] })
+    await openYear(search)
+
+    expect(screen.getByRole('heading', { name: '2026' })).toBeVisible()
+  })
+
+  it('num ano antes de tudo, diz que nenhum hábito tinha começado', async () => {
+    fakeServer({ habits: [GYM] })
+    await openYear('?ano=2020')
+
+    expect(screen.getByText('Nenhum hábito tinha começado em 2020.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Ano anterior' })).toBeDisabled()
+  })
+
+  it('sem nenhum hábito, manda cadastrar o primeiro no calendário', async () => {
+    fakeServer()
+    await openYear()
+
+    expect(screen.getByText('Nenhum hábito ainda. Volte ao mês e cadastre o primeiro.')).toBeVisible()
+  })
+
+  it('se a carga falhar, dá para tentar de novo', async () => {
+    const server = fakeServer({ habits: [GYM], answers: { 'GET /api/habits/history': () => json(500, {}) } })
+    const user = await openYear()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar a visão do ano')
+    server.state.answers = {}
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByRole('article', { name: 'Academia' })).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('quem entra depois começa no calendário, não na página do anterior', async () => {
+    fakeServer({ habits: [GYM] })
+    const user = await openYear()
+
+    await user.click(screen.getByRole('button', { name: 'Trocar de usuário' }))
+    await user.click(await screen.findByRole('button', { name: 'Bruno Lima' }))
+
+    expect(await screen.findByRole('heading', { name: 'Esta semana' })).toBeVisible()
+    expect(window.location.pathname).toBe('/')
   })
 })
 

@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays,
   addMonths,
+  addYears,
+  dayOfInstant,
   daysIn,
   formatDay,
+  formatFullDay,
   formatMonth,
+  formatMonthShort,
   formatRange,
   formatWeekday,
   monthRange,
+  monthsOf,
   parseMonth,
+  parseYear,
   toDay,
   weekOf,
 } from './calendar'
@@ -54,7 +60,27 @@ describe('calendar', () => {
     }
   })
 
+  it('o dia de um instante da API é o do relógio da pessoa', () => {
+    const lateNight = new Date(2026, 2, 3, 23, 30)
+
+    expect(dayOfInstant(lateNight.toISOString())).toBe('2026-03-03')
+  })
+
+  it('soma anos e lista os doze meses', () => {
+    expect(addYears('2026', -1)).toBe('2025')
+    expect(monthsOf('2026')).toHaveLength(12)
+    expect(monthsOf('2026').at(0)).toBe('2026-01')
+    expect(monthsOf('2026').at(-1)).toBe('2026-12')
+  })
+
+  it('parseYear só aceita um ano de 2000 em diante', () => {
+    expect(parseYear('2026')).toBe('2026')
+    for (const text of [null, '', '1999', '26', '20260', 'abcd']) expect(parseYear(text)).toBeNull()
+  })
+
   it('escreve datas em português', () => {
+    expect(formatFullDay('2026-03-03')).toBe('3 de março de 2026')
+    expect(monthsOf('2026').map(formatMonthShort).join(' ')).toBe('jan fev mar abr mai jun jul ago set out nov dez')
     expect(formatMonth('2026-03')).toBe('março')
     expect(formatWeekday('2026-12-09')).toBe('quarta-feira')
     expect(formatDay('2026-12-09')).toBe('9 de dezembro')

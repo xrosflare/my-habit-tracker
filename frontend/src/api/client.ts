@@ -1,4 +1,4 @@
-import type { AuthOptions, Habit, HabitCheck, HabitInput, User } from './types'
+import type { AuthOptions, Habit, HabitCheck, HabitHistory, HabitInput, User } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
 
@@ -111,6 +111,8 @@ export const habitsApi = {
   create: (data: HabitInput) => request<Habit>('/habits', { method: 'POST', json: data }),
   update: (id: string, data: HabitInput) => request<Habit>(habitPath(id), { method: 'PATCH', json: data }),
   remove: (id: string) => request<void>(habitPath(id), { method: 'DELETE' }),
+  /** Criação e dias feitos por mês de cada hábito, para a visão do ano. */
+  history: () => request<HabitHistory[]>('/habits/history'),
   /** Dias marcados no intervalo (com as pontas), de todos os hábitos. */
   checks: (from: string, to: string) =>
     request<HabitCheck[]>(`/habits/checks?${new URLSearchParams({ from, to }).toString()}`),

@@ -72,6 +72,18 @@ describe('createHabitSchema', () => {
   );
 });
 
+describe('a imagem do hábito', () => {
+  it.each(['guitar', null, undefined])('aceita %j', (icon) => {
+    expect(createHabitSchema.parse({ ...valid, icon }).icon).toBe(icon);
+  });
+
+  it.each(['foguete', '', 1])('recusa %j, fora da lista', (icon) => {
+    expect(messages(createHabitSchema.safeParse({ ...valid, icon }))).toEqual([
+      'Escolha uma das imagens da lista',
+    ]);
+  });
+});
+
 describe('updateHabitSchema', () => {
   it('aceita só parte dos campos, com as mesmas regras', () => {
     expect(updateHabitSchema.parse({ weeklyGoal: 5 })).toEqual({

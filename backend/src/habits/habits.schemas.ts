@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HABIT_COLORS } from './habit.entity.js';
+import { HABIT_COLORS, HABIT_ICONS } from './habit.entity.js';
 
 const WEEKLY_GOAL = 'A meta deve ser de 1 a 7 vezes por semana';
 
@@ -14,6 +14,11 @@ export const createHabitSchema = z.object({
     .min(1, WEEKLY_GOAL)
     .max(7, WEEKLY_GOAL),
   color: z.enum(HABIT_COLORS, { error: 'Escolha uma das cores da lista' }),
+  // Opcional e sem `.default(null)`: no PATCH, o padrão apagaria a imagem de
+  // quem só mudou outro campo.
+  icon: z
+    .enum(HABIT_ICONS, { error: 'Escolha uma das imagens da lista' })
+    .nullish(),
 });
 export type CreateHabitDto = z.infer<typeof createHabitSchema>;
 

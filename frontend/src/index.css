@@ -98,6 +98,31 @@
   color-scheme: dark;
 }
 
+/* `data-color` escolhe a tinta do hábito, que carimbos e barras leem em --tint. */
+[data-color='blue'] {
+  --tint: var(--habit-blue);
+}
+
+[data-color='teal'] {
+  --tint: var(--habit-teal);
+}
+
+[data-color='purple'] {
+  --tint: var(--habit-purple);
+}
+
+[data-color='pink'] {
+  --tint: var(--habit-pink);
+}
+
+[data-color='brown'] {
+  --tint: var(--habit-brown);
+}
+
+[data-color='slate'] {
+  --tint: var(--habit-slate);
+}
+
 *,
 *::before,
 *::after {

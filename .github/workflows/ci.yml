@@ -3,6 +3,9 @@
 # Não precisa de servidor nem segredo: roda nas máquinas do GitHub, com um
 # PostgreSQL descartável. As etapas seguem o checklist do TESTES.md e ainda
 # sobem as imagens Docker como em produção.
+#
+# A proteção da main e da develop exige estes jobs pelo nome: ao renomear um,
+# atualize .github/rulesets/branches.json e a regra no GitHub.
 name: CI
 
 on:
@@ -26,13 +29,17 @@ env:
 
 jobs:
   checks:
-    name: ${{ matrix.project }} (lint, testes, build)
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        project: [backend, frontend]
+        include:
+          - project: backend
+            name: Backend (lint, unitários, build)
+          - project: frontend
+            name: Frontend (lint, testes, build)
     defaults:
       run:
         working-directory: ${{ matrix.project }}
@@ -104,9 +111,11 @@ jobs:
           set -euo pipefail
           site=http://localhost:8090
           status() { curl --silent --output /dev/null --write-out '%{http_code}' "$@"; }
-          # A API responde pelo proxy /api do nginx, e o site pelo index.html.
+          # A API responde pelo proxy /api do nginx; o site e a rota do React
+          # Router (fallback da SPA), pelo index.html.
           curl --fail --silent --show-error "$site/api/health" | grep -q '"status":"ok"'
           curl --fail --silent --show-error "$site/" | grep -q '<div id="root">'
+          curl --fail --silent --show-error "$site/ano" | grep -q '<div id="root">'
           # Rota protegida sem sessão: 401.
           test "$(status "$site/api/habits")" = 401
           # Em produção ninguém entra sem senha: a lista vem vazia, e escolher dá 403.

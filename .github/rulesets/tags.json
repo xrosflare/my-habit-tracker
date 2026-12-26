@@ -1,0 +1,24 @@
+{
+  "name": "Proteção das tags de versão",
+  "target": "tag",
+  "source_type": "Repository",
+  "source": "xrosflare/my-habit-tracker",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "refs/tags/v*"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    }
+  ],
+  "bypass_actors": []
+}

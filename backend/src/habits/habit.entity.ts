@@ -25,6 +25,47 @@ export const HABIT_COLORS = [
 ] as const;
 export type HabitColor = (typeof HABIT_COLORS)[number];
 
+/**
+ * Imagens que um hábito pode ter, pelo que representam: o banco guarda o nome,
+ * e o frontend decide o desenho.
+ */
+export const HABIT_ICONS = [
+  'dumbbell',
+  'run',
+  'bike',
+  'swim',
+  'ball',
+  'hike',
+  'heart',
+  'water',
+  'fruit',
+  'salad',
+  'medicine',
+  'sleep',
+  'shower',
+  'no-smoking',
+  'meditation',
+  'prayer',
+  'book',
+  'study',
+  'languages',
+  'writing',
+  'work',
+  'code',
+  'guitar',
+  'music',
+  'painting',
+  'camera',
+  'games',
+  'cooking',
+  'home',
+  'plant',
+  'pet',
+  'savings',
+  'people',
+] as const;
+export type HabitIcon = (typeof HABIT_ICONS)[number];
+
 @Entity({ name: 'habits' })
 @Index('uq_habits_user_id_name', ['userId', 'name'], { unique: true })
 @Check('ck_habits_weekly_goal', '"weekly_goal" BETWEEN 1 AND 7')
@@ -48,6 +89,10 @@ export class Habit {
 
   @Column({ type: 'varchar', length: 16 })
   color: HabitColor;
+
+  /** Sem imagem, o carimbo mostra a inicial do nome. */
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  icon: HabitIcon | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
