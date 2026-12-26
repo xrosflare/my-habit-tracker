@@ -1,0 +1,48 @@
+.stamp {
+  --tint: var(--habit-slate);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px dashed var(--tint);
+  border-radius: 50%;
+  color: var(--tint);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1;
+  user-select: none;
+}
+
+.stamp[data-size='lg'] {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-width: 2px;
+  font-size: var(--text-md);
+}
+
+.stamp[data-filled='true'] {
+  border-style: solid;
+  background: var(--tint);
+  color: var(--on-habit);
+}
+
+.stamp[data-color='blue'] {
+  --tint: var(--habit-blue);
+}
+
+.stamp[data-color='teal'] {
+  --tint: var(--habit-teal);
+}
+
+.stamp[data-color='purple'] {
+  --tint: var(--habit-purple);
+}
+
+.stamp[data-color='pink'] {
+  --tint: var(--habit-pink);
+}
+
+.stamp[data-color='brown'] {
+  --tint: var(--habit-brown);
+}
