@@ -13,6 +13,19 @@ export interface HabitCheckResponse {
   date: string;
 }
 
+export interface MonthCount {
+  /** `AAAA-MM` */
+  month: string;
+  /** Dias em que o hábito foi feito no mês. */
+  count: number;
+}
+
+export interface HabitHistoryResponse extends HabitResponse {
+  createdAt: string;
+  /** Só os meses com alguma marca, do mais antigo ao mais novo. */
+  months: MonthCount[];
+}
+
 export function toHabitResponse(habit: Habit): HabitResponse {
   return {
     id: habit.id,

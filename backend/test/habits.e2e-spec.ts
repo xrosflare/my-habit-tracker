@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type {
   HabitCheckResponse,
+  HabitHistoryResponse,
   HabitResponse,
 } from '../src/habits/habit.response.js';
 import { createApp, signInAs, type Session } from './app.js';
@@ -117,6 +118,34 @@ describe('Hábitos (e2e)', () => {
     await as(ana, 'delete', `/${id}/checks/2026-01-10`).expect(204);
     await as(ana, 'delete', `/${id}/checks/2026-01-10`).expect(204);
     expect(await checksOf(ana, id)).toEqual(['2026-01-31']);
+  });
+
+  it('a história conta os dias por mês, de todos os anos, só do dono', async () => {
+    const historyOf = async (session: Session, id: string) => {
+      const response = await as(session, 'get', '/history').expect(200);
+      return (response.body as HabitHistoryResponse[]).find(
+        (item) => item.id === id,
+      );
+    };
+    const habit = await createHabit(ana, 'e2e história');
+    expect(await historyOf(ana, habit.id)).toMatchObject({ months: [] });
+
+    // Virada do ano e do mês: cada dia conta no mês dele.
+    for (const day of ['2025-12-31', '2026-01-01', '2026-01-31']) {
+      await as(ana, 'put', `/${habit.id}/checks/${day}`).expect(204);
+    }
+
+    const history = await historyOf(ana, habit.id);
+    expect(history).toMatchObject({
+      ...habit,
+      months: [
+        { month: '2025-12', count: 1 },
+        { month: '2026-01', count: 2 },
+      ],
+    });
+    expect(Date.parse(history!.createdAt)).not.toBeNaN();
+    expect(await historyOf(bruno, habit.id)).toBeUndefined();
+    await request(app.getHttpServer()).get('/api/habits/history').expect(401);
   });
 
   it('recusa dia futuro, data inválida e intervalo grande demais', async () => {
