@@ -3,14 +3,17 @@ import type { User } from '../api/types'
 
 export type AuthState =
   | { status: 'loading' }
-  | { status: 'anonymous' }
+  /** O navegador está indo para a Central (entrar ou sair). */
+  | { status: 'leaving' }
+  /** Não deu para saber se há sessão: a API ou a Central não respondeu. */
+  | { status: 'unavailable'; message: string }
   | { status: 'authenticated'; user: User }
 
 export interface AuthContextValue {
   state: AuthState
-  /** Abre a sessão do usuário escolhido. Rejeita se a API recusar. */
-  enter: (userId: string) => Promise<void>
-  /** Encerra a sessão na API. `false` se não conseguiu (a sessão continua aberta). */
+  /** Pergunta de novo à API quem está na sessão. */
+  retry: () => void
+  /** Sai daqui e da Central. `false` se não conseguiu (a sessão continua aberta). */
   leave: () => Promise<boolean>
 }
 

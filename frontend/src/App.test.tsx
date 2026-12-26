@@ -2,8 +2,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { leaveFor } from './lib/leave'
 import { json } from './test/api'
-import { fakeServer, GYM, heldResponse, READING } from './test/habits'
+import { ANA, BRUNO, CENTRAL_SIGN_OUT, fakeServer, GYM, heldResponse, READING } from './test/habits'
+
+// O jsdom não navega: o teste confere para onde o app mandaria o navegador.
+vi.mock('./lib/leave')
 
 // Sábado, 26 de dezembro de 2026: último dia da semana de 20 a 26.
 const NOW = new Date(2026, 11, 26, 12)
@@ -13,6 +17,7 @@ const CHECK_TODAY = `PUT /api/habits/${GYM.id}/checks/${TODAY}`
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   window.history.replaceState(null, '', '/')
+  vi.mocked(leaveFor).mockClear()
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -33,81 +38,197 @@ async function openCalendar() {
 const dayButton = (day: string) => screen.getByRole('button', { name: new RegExp(`^${day},`) })
 const habitRow = (name: RegExp) => screen.getByRole('checkbox', { name })
 
-describe('Escolha de usuário', () => {
-  it('sem sessão, oferece os três usuários e abre o calendário do escolhido', async () => {
-    const { calls } = fakeServer({ user: null })
-    const user = userEvent.setup()
+/** A ida à Central, com a página de volta e a marca de quem acabou de entrar. */
+const loginTo = (path: string) => `/api/auth/oidc/central/login?redirectTo=${encodeURIComponent(`${path}#entrou`)}`
+
+/** A aba volta para a frente. */
+const showTab = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')))
+
+describe('Entrada pela Central', () => {
+  it('sem sessão, vai para a Central sem mostrar nada do app', async () => {
+    fakeServer({ user: null })
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'Quem vai marcar hoje?' })).toBeVisible()
-    const names = (await screen.findAllByRole('listitem')).map((item) => item.textContent)
-    expect(names).toEqual(['Ana Souza', 'Bruno Lima', 'Carla Dias'])
-
-    await user.click(screen.getByRole('button', { name: 'Bruno Lima' }))
-
-    expect(await screen.findByRole('heading', { name: 'Esta semana' })).toBeVisible()
-    expect(screen.getByText('Bruno Lima')).toBeVisible()
-    expect(calls('POST')).toEqual([{ path: '/api/auth/dev-login', body: { userId: 'u-bruno' } }])
+    expect(await screen.findByText('Abrindo a Central…')).toBeVisible()
+    expect(leaveFor).toHaveBeenCalledExactlyOnceWith(loginTo('/'))
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Notificações' })).not.toBeInTheDocument()
   })
 
-  it('mostra que está entrando e não aceita outra escolha até a API responder', async () => {
-    const { answer, release } = heldResponse()
-    fakeServer({ user: null, answers: { 'POST /api/auth/dev-login': answer } })
-    const user = userEvent.setup()
+  it('pede para voltar à página que a pessoa abriu', async () => {
+    window.history.replaceState(null, '', '/ano?ano=2025')
+    fakeServer({ user: null })
     render(<App />)
 
-    await user.click(await screen.findByRole('button', { name: 'Ana Souza' }))
-
-    expect(screen.getByRole('button', { name: 'Entrando…' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Carla Dias' })).toBeDisabled()
-
-    await act(async () => release(json(500, {})))
-    expect(await screen.findByRole('button', { name: 'Ana Souza' })).toBeEnabled()
-    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
-    expect(toasts()[0]).toHaveTextContent('Não foi possível entrar.')
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith(loginTo('/ano?ano=2025')))
   })
 
-  it('se os usuários não carregarem, dá para tentar de novo', async () => {
-    const server = fakeServer({ user: null, answers: { 'GET /api/auth/options': () => json(503, {}) } })
+  it('com sessão, mostra o nome que veio da Central', async () => {
+    fakeServer({ user: { ...ANA, username: null } })
+    await openCalendar()
+
+    expect(screen.getByText('Ana Souza')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Voltar para a Central' })).toHaveAttribute('href', '/api/auth/central')
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+
+  it('voltou da Central e a sessão não ficou: explica, em vez de ir e voltar para sempre', async () => {
+    window.history.replaceState(null, '', '/ano?ano=2025#entrou')
+    fakeServer({ user: null })
+    render(<App />)
+
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith('/nao-entrou?motivo=sessao'))
+  })
+
+  it('voltou da Central com a sessão aberta: a marca sai do endereço', async () => {
+    window.history.replaceState(null, '', '/?mes=2026-11#entrou')
+    const server = fakeServer({ habits: [GYM] })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'novembro 2026' })).toBeVisible()
+    expect(window.location.hash).toBe('')
+    expect(window.location.search).toBe('?mes=2026-11')
+
+    // Perder a sessão depois disso é um login novo, não a volta que falhou.
+    server.state.user = null
+    await showTab()
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith(loginTo('/?mes=2026-11')))
+  })
+
+  it('com a Central fora do ar, mostra o motivo e deixa tentar de novo', async () => {
+    const message = 'A Central não respondeu. Tente de novo em instantes.'
+    const server = fakeServer({ habits: [GYM], answers: { 'GET /api/auth/me': () => json(503, { message }) } })
     const user = userEvent.setup()
     render(<App />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os usuários')
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(leaveFor).not.toHaveBeenCalled()
+
     server.state.answers = {}
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-
-    expect(await screen.findByRole('button', { name: 'Ana Souza' })).toBeEnabled()
+    expect(await screen.findByRole('heading', { name: 'Esta semana' })).toBeVisible()
   })
+})
 
-  it('com a escolha desligada no servidor, explica em vez de mostrar uma lista vazia', async () => {
-    fakeServer({ user: null, answers: { 'GET /api/auth/options': () => json(200, { devUsers: [] }) } })
-    render(<App />)
-
-    expect(await screen.findByText(/A entrada está desligada neste servidor/)).toBeVisible()
-  })
-
-  it('"Trocar de usuário" encerra a sessão e volta para a escolha', async () => {
+describe('Sessão', () => {
+  it('"Sair" encerra a sessão aqui e segue para a saída da Central', async () => {
     const { calls } = fakeServer({ habits: [GYM] })
     const user = await openCalendar()
 
-    await user.click(screen.getByRole('button', { name: 'Trocar de usuário' }))
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
 
-    expect(await screen.findByRole('heading', { name: 'Quem vai marcar hoje?' })).toBeVisible()
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith(CENTRAL_SIGN_OUT))
     expect(calls('POST')).toEqual([{ path: '/api/auth/logout', body: undefined }])
-    expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
+    expect(screen.queryByRole('heading', { name: 'Esta semana' })).not.toBeInTheDocument()
   })
 
-  it('sessão encerrada no servidor: aviso âmbar e volta para a escolha', async () => {
+  it('enquanto sai, o botão fica bloqueado; se falhar, avisa e a pessoa continua dentro', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ answers: { 'POST /api/auth/logout': answer } })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(screen.getByRole('button', { name: 'Saindo…' })).toBeDisabled()
+    await act(async () => release(json(503, { message: 'A Central não respondeu.' })))
+
+    expect(await screen.findByRole('button', { name: 'Sair' })).toBeEnabled()
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(toasts()[0]).toHaveTextContent('Não foi possível sair.')
+    expect(toasts()[0]).toHaveTextContent('A Central não respondeu.')
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+
+  it('sessão encerrada no servidor: aviso âmbar, e vai para a Central uma vez só', async () => {
     const server = fakeServer({ habits: [GYM] })
     const user = await openCalendar()
 
     server.state.user = null
-    await user.click(habitRow(/Academia/))
+    // A troca de mês faz mais de uma leitura, e todas voltam com 401.
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
 
-    expect(await screen.findByRole('heading', { name: 'Quem vai marcar hoje?' })).toBeVisible()
+    expect(await screen.findByText('Abrindo a Central…')).toBeVisible()
+    expect(leaveFor).toHaveBeenCalledOnce()
     expect(toasts()).toHaveLength(1)
     expect(toasts()[0]).toHaveAttribute('data-kind', 'warning')
     expect(toasts()[0]).toHaveTextContent('Sua sessão terminou')
+  })
+
+  it('quem saiu em outra aba perde o calendário assim que volta para esta', async () => {
+    const server = fakeServer({ habits: [GYM] })
+    await openCalendar()
+
+    server.state.user = null
+    await showTab()
+
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith(loginTo('/')))
+    expect(screen.queryByRole('heading', { name: 'Esta semana' })).not.toBeInTheDocument()
+  })
+
+  it('outra conta entrou em outra aba: a tela passa a ser a dela', async () => {
+    const server = fakeServer({ habits: [GYM] })
+    await openCalendar()
+
+    server.state.user = BRUNO
+    server.state.habits = [READING]
+    await showTab()
+
+    expect(await screen.findByText('Bruno Lima')).toBeVisible()
+    expect(await screen.findByRole('checkbox', { name: /Leitura/ })).toBeVisible()
+    expect(screen.queryByRole('checkbox', { name: /Academia/ })).not.toBeInTheDocument()
+  })
+
+  it('Central fora do ar com o calendário aberto: voltar para a aba não tira a pessoa da tela', async () => {
+    const server = fakeServer({ habits: [GYM] })
+    await openCalendar()
+
+    server.state.answers = { 'GET /api/auth/me': () => json(503, { message: 'A Central não respondeu.' }) }
+    await showTab()
+
+    expect(screen.getByRole('heading', { name: 'Esta semana' })).toBeVisible()
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+
+  it('o botão Voltar do navegador não mostra o app de quem já saiu', async () => {
+    const server = fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    await screen.findByText('Abrindo a Central…')
+
+    server.state.user = null
+    await act(async () => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+
+    await waitFor(() => expect(leaveFor).toHaveBeenLastCalledWith(loginTo('/')))
+    expect(screen.queryByRole('heading', { name: 'Esta semana' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Páginas fora do app', () => {
+  it('"/saiu" confirma a saída e não abre o login sozinha', async () => {
+    window.history.replaceState(null, '', '/saiu')
+    const { calls } = fakeServer({ user: null })
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Você saiu' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Entrar de novo' })).toHaveAttribute('href', loginTo('/'))
+    expect(calls('GET')).toEqual([])
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['?motivo=central', 'A Central não respondeu'],
+    ['?motivo=recusado', 'A Central não liberou a sua entrada'],
+    ['?motivo=expirou', 'O pedido de login venceu'],
+    ['?motivo=sessao', 'O navegador não guardou a sua entrada'],
+    ['?motivo=<b>oi</b>', 'O login foi interrompido'],
+    ['', 'O login foi interrompido'],
+  ])('"/nao-entrou%s" explica o que houve', (search, text) => {
+    window.history.replaceState(null, '', `/nao-entrou${search}`)
+    const { calls } = fakeServer({ user: null })
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Não deu para entrar' })).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent(text)
+    expect(screen.getByRole('link', { name: 'Tentar de novo' })).toHaveAttribute('href', loginTo('/'))
+    expect(calls('GET')).toEqual([])
   })
 })
 
@@ -523,17 +644,6 @@ describe('Visão do ano', () => {
 
     expect(await screen.findByRole('article', { name: 'Academia' })).toBeVisible()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('quem entra depois começa no calendário, não na página do anterior', async () => {
-    fakeServer({ habits: [GYM] })
-    const user = await openYear()
-
-    await user.click(screen.getByRole('button', { name: 'Trocar de usuário' }))
-    await user.click(await screen.findByRole('button', { name: 'Bruno Lima' }))
-
-    expect(await screen.findByRole('heading', { name: 'Esta semana' })).toBeVisible()
-    expect(window.location.pathname).toBe('/')
   })
 })
 

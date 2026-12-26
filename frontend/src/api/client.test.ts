@@ -62,6 +62,16 @@ describe('cliente da API', () => {
     await expect(habitsApi.create(input)).rejects.toThrow(/^Informe o nome do hábito$/)
   })
 
+  it('ao sair, devolve para onde o navegador vai', async () => {
+    const redirectTo = 'http://localhost:8080/oidc/logout'
+    const fetchMock = stubFetch(() => json(200, { redirectTo }))
+
+    await expect(authApi.logout()).resolves.toEqual({ redirectTo })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(`${init?.method} ${String(url)}`).toBe('POST /api/auth/logout')
+  })
+
   it('avisa quando a sessão acabou (401)', async () => {
     const handler = vi.fn()
     onUnauthorized(handler)

@@ -1,6 +1,9 @@
-import type { AuthOptions, Habit, HabitCheck, HabitHistory, HabitInput, User } from './types'
+import type { Habit, HabitCheck, HabitHistory, HabitInput, User } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+
+/** Endereço de uma rota da API que o navegador abre como página (login, portal). */
+export const apiUrl = (path: string) => `${BASE_URL}${path}`
 
 export class ApiError extends Error {
   readonly status: number
@@ -15,9 +18,8 @@ export class ApiError extends Error {
 let unauthorizedHandler: (() => void) | null = null
 
 /**
- * Chamado a cada 401 da API: sem sessão, ou a sessão acabou (saiu em outra
- * aba, ficou parada demais, usuário desativado...). Quem registra decide se
- * havia uma sessão a encerrar.
+ * Chamado a cada 401 da API: sem sessão, ou a sessão acabou (saiu na Central,
+ * ficou parada demais, perdeu o acesso...). Quem registra leva à Central.
  */
 export function onUnauthorized(handler: (() => void) | null) {
   unauthorizedHandler = handler
@@ -62,7 +64,7 @@ async function send<T>(path: string, { json, headers, ...init }: RequestOptions)
 
   let response: Response
   try {
-    response = await fetch(`${BASE_URL}${path}`, {
+    response = await fetch(apiUrl(path), {
       ...init,
       // A sessão vai no cookie HttpOnly, que o JavaScript não lê: o navegador
       // o manda sozinho, também para uma API em outra origem (VITE_API_URL).
@@ -90,16 +92,13 @@ function errorMessage(status: number, data: unknown): string {
   // Erros de validação vêm como "campo: mensagem"; as mensagens já dizem qual é o campo.
   if (Array.isArray(message)) return message.map((item) => String(item).replace(/^[\w.]+: /, '')).join('\n')
   if (typeof message === 'string' && status !== 401) return message
-  if (status === 401) return 'Sua sessão terminou. Escolha o usuário de novo.'
+  if (status === 401) return 'Sua sessão terminou. Entre de novo pela Central.'
   return 'O servidor não conseguiu atender o pedido. Tente de novo em instantes.'
 }
 
 export const authApi = {
-  options: () => request<AuthOptions>('/auth/options'),
-  /** Entra como um dos usuários de desenvolvimento (provisório, até o login da Central). */
-  devLogin: (userId: string) => request<User>('/auth/dev-login', { method: 'POST', json: { userId } }),
-  /** Encerra a sessão no servidor: o cookie deixa de valer na hora. */
-  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  /** Encerra a sessão aqui e diz para onde o navegador vai: a saída da Central. */
+  logout: () => request<{ redirectTo: string }>('/auth/logout', { method: 'POST' }),
   me: () => request<User>('/auth/me'),
 }
 
