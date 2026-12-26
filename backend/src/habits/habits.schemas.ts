@@ -1,0 +1,54 @@
+import { z } from 'zod';
+import { HABIT_COLORS } from './habit.entity.js';
+
+const WEEKLY_GOAL = 'A meta deve ser de 1 a 7 vezes por semana';
+
+export const createHabitSchema = z.object({
+  name: z
+    .string({ error: 'Informe o nome do hábito' })
+    .trim()
+    .min(1, 'Informe o nome do hábito')
+    .max(60, 'O nome do hábito deve ter no máximo 60 caracteres'),
+  weeklyGoal: z
+    .int({ error: WEEKLY_GOAL })
+    .min(1, WEEKLY_GOAL)
+    .max(7, WEEKLY_GOAL),
+  color: z.enum(HABIT_COLORS, { error: 'Escolha uma das cores da lista' }),
+});
+export type CreateHabitDto = z.infer<typeof createHabitSchema>;
+
+export const updateHabitSchema = createHabitSchema.partial();
+export type UpdateHabitDto = z.infer<typeof updateHabitSchema>;
+
+const DAY_MS = 86_400_000;
+
+const calendarDate = z.iso.date({ error: 'Informe a data como AAAA-MM-DD' });
+
+/**
+ * Dia a marcar: hoje ou antes. O servidor está em UTC e não sabe o fuso da
+ * pessoa, então aceita até o dia seguinte em UTC (onde já é amanhã, a leste).
+ * O bloqueio exato, pelo relógio da pessoa, é do frontend.
+ */
+export const checkDateParam = calendarDate.refine(
+  (date) => Date.parse(date) <= Date.now() + DAY_MS,
+  'Não dá para marcar um dia que ainda não chegou',
+);
+
+/** Maior intervalo por consulta: um mês e as semanas nas pontas, com folga. */
+export const MAX_RANGE_DAYS = 62;
+
+export const checksQuerySchema = z
+  .object({ from: calendarDate, to: calendarDate })
+  .refine(({ from, to }) => from <= to, {
+    path: ['to'],
+    error: 'A data final deve ser igual ou posterior à inicial',
+  })
+  .refine(
+    ({ from, to }) =>
+      Date.parse(to) - Date.parse(from) < MAX_RANGE_DAYS * DAY_MS,
+    {
+      path: ['to'],
+      error: `Consulte no máximo ${MAX_RANGE_DAYS} dias por vez`,
+    },
+  );
+export type ChecksQuery = z.infer<typeof checksQuerySchema>;
