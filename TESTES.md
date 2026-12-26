@@ -12,7 +12,7 @@ testes **no mesmo branch**, no backend e no frontend, conforme o que mudou.
 - **Mudança intencional:** atualize o teste antigo e diga no resumo o que mudou.
 - **Nunca faça um teste passar enfraquecendo-o:** nada de `.skip`, `.only`,
   asserção apagada ou valor trocado sem entender. Também não afrouxe regras de
-  segurança (a trava de produção, o filtro pelo dono).
+  segurança (a conferência dos tokens da Central, o filtro pelo dono).
 - **Teste que falhou sem ser de propósito vira lição** em
   [aprendizado/](aprendizado/README.md).
 
@@ -35,17 +35,30 @@ globais (`describe`, `vi`) não precisam de import; no frontend, importe de
 | Schema Zod | `*.schemas.spec.ts`: aceita o válido, recusa o inválido com a mensagem em português, descarta campos que o corpo não pode escolher |
 | Regra em service | `*.service.spec.ts` com repositório falso: caminho feliz, 404, 409 e o filtro pelo dono |
 | Rota nova ou permissão | e2e: 401 sem sessão, 400 com entrada inválida, 404 para o dado de outra pessoa, sucesso para o dono |
-| Variável de ambiente | `config/env.spec.ts`: padrão, valor inválido e travas de produção |
+| Variável de ambiente | `config/env.spec.ts`: padrão, obrigatória faltando e valor inválido |
 | Migration | rode o e2e: `test/global-setup.ts` compila e aplica as migrations antes |
 | Função pura em `lib/` | `*.test.ts`, com vazio, acento, pontuação e virada de mês e de ano |
 | Chamada em `api/client.ts` | `api/client.test.ts`: método, URL, corpo e a mensagem de erro que a tela mostra |
 | Tela | `App.test.tsx`: o app inteiro contra o `fakeServer`, pelo que a pessoa vê e faz |
+
+### Apoio do backend
+
+- A Central dos e2e é falsa e fica em memória (`FakeCentral`, em
+  `test/central.ts`): emite tokens de verdade, assinados com uma chave do teste.
+  Nenhum teste precisa da Central rodando.
+- `createApp()` (`test/app.ts`) devolve `{ app, central }`; `signInAs(app, central,
+  newPerson())` faz o login inteiro e devolve o cookie. Apague quem criou com
+  `removePeople`.
+- Mexeu no login? Teste também o que **não** pode entrar: `state` errado, token
+  com assinatura, `iss` ou `aud` errados, aviso de saída com `nonce`.
 
 ### Apoio do frontend
 
 - `fakeServer` (`src/test/habits.ts`) troca o `fetch` por um servidor em memória
   com as rotas da API. `answers` troca uma resposta (erro) e `heldResponse()`
   segura uma até o teste soltar (lentidão).
+- O jsdom não navega: troque `./lib/leave` com `vi.mock` e confira para onde o
+  `leaveFor` mandaria o navegador.
 - Fixe o relógio com `vi.useFakeTimers({ toFake: ['Date'], now })`: falsear só o
   `Date` deixa o `userEvent` funcionar.
 - Avisos: procure em `region` "Notificações" e confira a cor pelo `data-kind`
@@ -89,7 +102,7 @@ mesmo checklist em todo push e em todo PR para `develop` e `main`:
 | Backend (lint, unitários, build) | `npm run lint`, `npm test` e `npm run build` no `backend/` |
 | Frontend (lint, testes, build) | o mesmo no `frontend/` |
 | Backend e2e | `npm run test:e2e` contra o PostgreSQL do `database/` |
-| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a entrada sem senha desligada e a proteção contra CSRF |
+| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a página que explica a Central fora do ar, o aviso de saída falso recusado e a proteção contra CSRF |
 
 - Um PR só está pronto com os quatro jobs verdes. Se o CI falhar, corrija na
   mesma branch e registre a lição em `aprendizado/`.
