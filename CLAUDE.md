@@ -81,8 +81,8 @@ usuários fictícios para escolher, sem senha.
   espera ou atenção; **vermelho** (`--danger`) é erro. Por isso nenhum hábito
   pode ser verde, âmbar ou vermelho.
 - Cor nova de hábito: `HABIT_COLORS` no backend (`habit.entity.ts`) e no frontend
-  (`api/types.ts`), `--habit-*` nos dois temas, `Stamp.module.css` e o nome em
-  `HabitDialog.tsx`.
+  (`api/types.ts`), `--habit-*` nos dois temas e `[data-color]` em `index.css`, e
+  o nome em `HabitDialog.tsx`. Componentes usam só `var(--tint)`.
 - Toda ação passa por `toast.action` (`src/toast/`): espera âmbar depois de 1 s,
   verde ou vermelho no fim. Erro de formulário aparece ao lado do campo **e** no
   aviso. O botão em andamento fica desabilitado e diz o que faz ("Salvando…").

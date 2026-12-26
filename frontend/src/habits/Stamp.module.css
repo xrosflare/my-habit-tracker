@@ -1,5 +1,4 @@
 .stamp {
-  --tint: var(--habit-slate);
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -25,24 +24,4 @@
   border-style: solid;
   background: var(--tint);
   color: var(--on-habit);
-}
-
-.stamp[data-color='blue'] {
-  --tint: var(--habit-blue);
-}
-
-.stamp[data-color='teal'] {
-  --tint: var(--habit-teal);
-}
-
-.stamp[data-color='purple'] {
-  --tint: var(--habit-purple);
-}
-
-.stamp[data-color='pink'] {
-  --tint: var(--habit-pink);
-}
-
-.stamp[data-color='brown'] {
-  --tint: var(--habit-brown);
 }
