@@ -1,0 +1,365 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { json } from './test/api'
+import { fakeServer, GYM, heldResponse, READING } from './test/habits'
+
+// Sábado, 26 de dezembro de 2026: último dia da semana de 20 a 26.
+const NOW = new Date(2026, 11, 26, 12)
+const TODAY = '2026-12-26'
+const CHECK_TODAY = `PUT /api/habits/${GYM.id}/checks/${TODAY}`
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  window.history.replaceState(null, '', '/')
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+/** Os avisos na tela, com a cor da lâmpada (`data-kind`). */
+const toasts = () => within(screen.getByRole('region', { name: 'Notificações' })).getAllByRole('listitem')
+
+/** Abre o app já com sessão e espera o calendário carregar. */
+async function openCalendar() {
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Esta semana' })
+  await waitFor(() => expect(screen.getByRole('button', { name: /^26 de dezembro/ })).toBeEnabled())
+  return user
+}
+
+const dayButton = (day: string) => screen.getByRole('button', { name: new RegExp(`^${day},`) })
+const habitRow = (name: RegExp) => screen.getByRole('checkbox', { name })
+
+describe('Escolha de usuário', () => {
+  it('sem sessão, oferece os três usuários e abre o calendário do escolhido', async () => {
+    const { calls } = fakeServer({ user: null })
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Quem vai marcar hoje?' })).toBeVisible()
+    const names = (await screen.findAllByRole('listitem')).map((item) => item.textContent)
+    expect(names).toEqual(['Ana Souza', 'Bruno Lima', 'Carla Dias'])
+
+    await user.click(screen.getByRole('button', { name: 'Bruno Lima' }))
+
+    expect(await screen.findByRole('heading', { name: 'Esta semana' })).toBeVisible()
+    expect(screen.getByText('Bruno Lima')).toBeVisible()
+    expect(calls('POST')).toEqual([{ path: '/api/auth/dev-login', body: { userId: 'u-bruno' } }])
+  })
+
+  it('mostra que está entrando e não aceita outra escolha até a API responder', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ user: null, answers: { 'POST /api/auth/dev-login': answer } })
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Ana Souza' }))
+
+    expect(screen.getByRole('button', { name: 'Entrando…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Carla Dias' })).toBeDisabled()
+
+    await act(async () => release(json(500, {})))
+    expect(await screen.findByRole('button', { name: 'Ana Souza' })).toBeEnabled()
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(toasts()[0]).toHaveTextContent('Não foi possível entrar.')
+  })
+
+  it('se os usuários não carregarem, dá para tentar de novo', async () => {
+    const server = fakeServer({ user: null, answers: { 'GET /api/auth/options': () => json(503, {}) } })
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os usuários')
+    server.state.answers = {}
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByRole('button', { name: 'Ana Souza' })).toBeEnabled()
+  })
+
+  it('com a escolha desligada no servidor, explica em vez de mostrar uma lista vazia', async () => {
+    fakeServer({ user: null, answers: { 'GET /api/auth/options': () => json(200, { devUsers: [] }) } })
+    render(<App />)
+
+    expect(await screen.findByText(/A entrada está desligada neste servidor/)).toBeVisible()
+  })
+
+  it('"Trocar de usuário" encerra a sessão e volta para a escolha', async () => {
+    const { calls } = fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Trocar de usuário' }))
+
+    expect(await screen.findByRole('heading', { name: 'Quem vai marcar hoje?' })).toBeVisible()
+    expect(calls('POST')).toEqual([{ path: '/api/auth/logout', body: undefined }])
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
+  })
+
+  it('sessão encerrada no servidor: aviso âmbar e volta para a escolha', async () => {
+    const server = fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+
+    server.state.user = null
+    await user.click(habitRow(/Academia/))
+
+    expect(await screen.findByRole('heading', { name: 'Quem vai marcar hoje?' })).toBeVisible()
+    expect(toasts()).toHaveLength(1)
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'warning')
+    expect(toasts()[0]).toHaveTextContent('Sua sessão terminou')
+  })
+})
+
+describe('Calendário', () => {
+  it('mostra o mês atual, com hoje destacado, os dias feitos e os futuros bloqueados', async () => {
+    fakeServer({ habits: [GYM, READING], checks: { [GYM.id]: ['2026-12-09'], [READING.id]: ['2026-12-09'] } })
+    await openCalendar()
+
+    expect(screen.getByRole('heading', { name: 'dezembro 2026' })).toBeVisible()
+    expect(dayButton('26 de dezembro')).toHaveAttribute('aria-current', 'date')
+    expect(dayButton('9 de dezembro')).toHaveAccessibleName(
+      '9 de dezembro, quarta-feira. Feito: Academia, Leitura',
+    )
+    expect(dayButton('10 de dezembro')).toHaveAccessibleName('10 de dezembro, quinta-feira. Nada marcado')
+    expect(dayButton('27 de dezembro')).toBeDisabled()
+  })
+
+  it('conta só os dias desta semana, de domingo a sábado', async () => {
+    fakeServer({
+      habits: [GYM],
+      // 19 é o sábado da semana anterior.
+      checks: { [GYM.id]: ['2026-12-19', '2026-12-20', '2026-12-23'] },
+    })
+    await openCalendar()
+
+    expect(screen.getByText('20 a 26 de dezembro')).toBeVisible()
+    expect(habitRow(/Academia/)).toHaveTextContent('2 de 3')
+  })
+
+  it('marcar hoje completa a meta: a barra acende e o aviso verde comemora', async () => {
+    const { calls } = fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-12-21', '2026-12-23'] } })
+    const user = await openCalendar()
+    expect(habitRow(/Academia/)).not.toBeChecked()
+
+    await user.click(habitRow(/Academia/))
+
+    await waitFor(() => expect(habitRow(/Academia/)).toBeChecked())
+    expect(habitRow(/Academia/)).toHaveTextContent('3 de 3, meta batida')
+    expect(dayButton('26 de dezembro')).toHaveAccessibleName(/Feito: Academia$/)
+    expect(calls('PUT')).toEqual([{ path: `/api/habits/${GYM.id}/checks/${TODAY}`, body: undefined }])
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
+    expect(toasts()[0]).toHaveTextContent('“Academia”: 26 de dezembro marcado.')
+    expect(toasts()[0]).toHaveTextContent('Meta da semana batida: 3 de 3.')
+  })
+
+  it('clicar de novo desmarca', async () => {
+    const { calls } = fakeServer({ habits: [GYM], checks: { [GYM.id]: [TODAY] } })
+    const user = await openCalendar()
+
+    await user.click(habitRow(/Academia/))
+
+    await waitFor(() => expect(habitRow(/Academia/)).not.toBeChecked())
+    expect(habitRow(/Academia/)).toHaveTextContent('0 de 3')
+    expect(calls('DELETE')).toHaveLength(1)
+  })
+
+  it('enquanto marca, a linha fica bloqueada e diz o que está fazendo', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ habits: [GYM], answers: { [CHECK_TODAY]: answer } })
+    const user = await openCalendar()
+
+    await user.click(habitRow(/Academia/))
+    expect(habitRow(/Academia/)).toBeDisabled()
+    expect(habitRow(/Academia/)).toHaveTextContent('Marcando…')
+
+    await act(async () => release(new Response(null, { status: 204 })))
+    await waitFor(() => expect(habitRow(/Academia/)).toBeEnabled())
+  })
+
+  it('se a API falhar, o dia continua sem marca e o aviso é vermelho', async () => {
+    fakeServer({ habits: [GYM], answers: { [CHECK_TODAY]: () => json(500, {}) } })
+    const user = await openCalendar()
+
+    await user.click(habitRow(/Academia/))
+
+    await waitFor(() => expect(habitRow(/Academia/)).toBeEnabled())
+    expect(habitRow(/Academia/)).not.toBeChecked()
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(toasts()[0]).toHaveTextContent('Não foi possível marcar o dia.')
+  })
+
+  it('clicar num dia passado abre a lista para marcar aquele dia', async () => {
+    const { calls } = fakeServer({ habits: [GYM, READING] })
+    const user = await openCalendar()
+
+    await user.click(dayButton('9 de dezembro'))
+    const dialog = screen.getByRole('dialog', { name: 'Quarta-feira, 9 de dezembro' })
+    await user.click(within(dialog).getByRole('checkbox', { name: /Leitura/ }))
+
+    await waitFor(() => expect(within(dialog).getByRole('checkbox', { name: /Leitura/ })).toBeChecked())
+    expect(within(dialog).getByRole('checkbox', { name: /Academia/ })).not.toBeChecked()
+    expect(calls('PUT')[0].path).toBe(`/api/habits/${READING.id}/checks/2026-12-09`)
+  })
+
+  it('volta um mês, guarda na URL, e a semana atual continua certa', async () => {
+    fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-11-10', '2026-12-21'] } })
+    const user = await openCalendar()
+    expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+
+    expect(screen.getByRole('heading', { name: 'novembro 2026' })).toBeVisible()
+    expect(window.location.search).toBe('?mes=2026-11')
+    await waitFor(() => expect(dayButton('10 de novembro')).toHaveAccessibleName(/Feito: Academia$/))
+    expect(habitRow(/Academia/)).toHaveTextContent('1 de 3')
+
+    await user.click(screen.getByRole('button', { name: 'Mês atual' }))
+    expect(screen.getByRole('heading', { name: 'dezembro 2026' })).toBeVisible()
+    expect(window.location.search).toBe('')
+  })
+
+  it.each(['?mes=2027-05', '?mes=abc', '?mes=2026-13'])('URL %s mostra o mês atual', async (search) => {
+    window.history.replaceState(null, '', `/${search}`)
+    fakeServer()
+    await openCalendar()
+
+    expect(screen.getByRole('heading', { name: 'dezembro 2026' })).toBeVisible()
+  })
+
+  it('se a carga falhar, dá para tentar de novo', async () => {
+    const server = fakeServer({ habits: [GYM], answers: { 'GET /api/habits': () => json(500, {}) } })
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os hábitos')
+    server.state.answers = {}
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByRole('checkbox', { name: /Academia/ })).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('uma marca feita durante a troca de mês não some quando a leitura antiga chega', async () => {
+    const server = fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+    const { answer, release } = heldResponse()
+
+    // A leitura do mês anterior sai antes da marca e só responde depois dela.
+    server.state.answers = { 'GET /api/habits/checks': answer }
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    server.state.answers = {}
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(habitRow(/Academia/)).toBeChecked())
+    await act(async () => release(json(200, [])))
+
+    await waitFor(() => expect(dayButton('10 de novembro')).toBeEnabled())
+    expect(habitRow(/Academia/)).toBeChecked()
+  })
+})
+
+describe('Cadastro de hábito', () => {
+  it('pergunta quantas vezes por semana e cria o hábito com a primeira cor livre', async () => {
+    const { calls } = fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+    await user.type(screen.getByLabelText('Qual é o hábito?'), '  Violão ')
+    const goals = screen.getByRole('group', { name: 'Quantas vezes por semana você pretende fazer?' })
+    await user.click(within(goals).getByRole('radio', { name: '5' }))
+    expect(screen.getByText('5 vezes por semana, em qualquer dia.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    expect(await screen.findByRole('checkbox', { name: /Violão/ })).toHaveTextContent('0 de 5')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls('POST')).toEqual([
+      { path: '/api/habits', body: { name: 'Violão', weeklyGoal: 5, color: 'teal' } },
+    ])
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
+    expect(toasts()[0]).toHaveTextContent('“Violão” criado.')
+  })
+
+  it('sem nenhum hábito, convida a cadastrar o primeiro', async () => {
+    fakeServer()
+    await openCalendar()
+
+    expect(screen.getByText(/Nenhum hábito ainda/)).toBeVisible()
+  })
+
+  it('nome vazio: erro ao lado do campo e aviso vermelho, sem chamar a API', async () => {
+    const { calls } = fakeServer()
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    const field = screen.getByLabelText('Qual é o hábito?')
+    expect(field).toBeInvalid()
+    expect(field).toHaveAccessibleDescription('Informe o nome do hábito')
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(calls('POST')).toEqual([])
+  })
+
+  it('nome repetido: mostra o motivo da API e mantém o que foi digitado', async () => {
+    const message = 'Você já tem um hábito com esse nome'
+    fakeServer({ habits: [GYM], answers: { 'POST /api/habits': () => json(409, { message }) } })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+    await user.type(screen.getByLabelText('Qual é o hábito?'), 'Academia')
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    const field = screen.getByLabelText('Qual é o hábito?')
+    await waitFor(() => expect(field).toHaveAccessibleDescription(message))
+    expect(field).toHaveValue('Academia')
+    expect(screen.getByRole('button', { name: 'Salvar hábito' })).toBeEnabled()
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(toasts()[0]).toHaveTextContent(message)
+  })
+
+  it('edita a meta de um hábito', async () => {
+    const { calls } = fakeServer({ habits: [GYM], checks: { [GYM.id]: [TODAY] } })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    expect(screen.getByLabelText('Qual é o hábito?')).toHaveValue('Academia')
+    expect(screen.getByRole('radio', { name: '3' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: '1' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('1 de 1, meta batida'))
+    expect(calls('PATCH')).toEqual([
+      { path: `/api/habits/${GYM.id}`, body: { name: 'Academia', weeklyGoal: 1, color: 'blue' } },
+    ])
+  })
+
+  it('excluir pede confirmação antes de apagar', async () => {
+    const { calls } = fakeServer({ habits: [GYM, READING] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    await user.click(screen.getByRole('button', { name: 'Excluir hábito' }))
+    expect(screen.getByText('Excluir “Academia” apaga também todos os dias marcados.')).toBeVisible()
+    expect(calls('DELETE')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Excluir tudo' }))
+
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Academia/ })).not.toBeInTheDocument())
+    expect(habitRow(/Leitura/)).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls('DELETE')).toEqual([{ path: `/api/habits/${GYM.id}`, body: undefined }])
+    expect(toasts()[0]).toHaveTextContent('“Academia” excluído.')
+  })
+})
+
+describe('Tema', () => {
+  it('o interruptor liga o modo escuro e lembra a escolha', async () => {
+    fakeServer()
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('switch', { name: 'Modo escuro' }))
+
+    expect(screen.getByRole('switch', { name: 'Modo escuro' })).toBeChecked()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('habits.theme')).toBe('dark')
+  })
+})

@@ -1,0 +1,109 @@
+import { vi } from 'vitest'
+import type { Habit, HabitCheck, HabitInput, User } from '../api/types'
+import { json } from './api'
+
+export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana' }
+export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno' }
+export const CARLA: User = { id: 'u-carla', name: 'Carla Dias', username: 'carla' }
+
+export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue' }
+export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal' }
+
+type Answer = () => Response | Promise<Response>
+
+interface FakeServer {
+  /** Quem está na sessão; `null` mostra a escolha de usuário. */
+  user?: User | null
+  habits?: Habit[]
+  /** Dias já marcados, por hábito. */
+  checks?: Record<string, string[]>
+  /** Respostas trocadas, por `'PUT /api/habits/h-gym/checks/2026-12-26'`. */
+  answers?: Record<string, Answer>
+}
+
+/**
+ * Troca o `fetch` por um servidor em memória com as mesmas rotas da API:
+ * gravar muda o que a leitura seguinte devolve. `answers` troca uma rota (para
+ * simular erro ou lentidão) e pode mudar durante o teste.
+ */
+export function fakeServer({ user = ANA, habits = [], checks = {}, answers = {} }: FakeServer = {}) {
+  const state = {
+    user,
+    habits: [...habits],
+    checks: Object.entries(checks).flatMap(([habitId, days]) => days.map((date): HabitCheck => ({ habitId, date }))),
+    answers,
+  }
+  const noContent = () => new Response(null, { status: 204 })
+
+  function respond(method: string, url: URL, body: unknown): Response {
+    const [, , area, id, , date] = url.pathname.split('/')
+    const route = `${method} ${url.pathname}`
+
+    if (route === 'GET /api/auth/options') return json(200, { devUsers: [ANA, BRUNO, CARLA] })
+    if (route === 'POST /api/auth/dev-login') {
+      state.user = [ANA, BRUNO, CARLA].find((item) => item.id === (body as { userId: string }).userId) ?? null
+      return json(200, state.user)
+    }
+    if (route === 'POST /api/auth/logout') {
+      state.user = null
+      return noContent()
+    }
+    if (!state.user) return json(401, { message: 'Unauthorized' })
+    if (route === 'GET /api/auth/me') return json(200, state.user)
+    if (route === 'GET /api/habits') return json(200, state.habits)
+    if (route === 'POST /api/habits') {
+      const habit = { id: `h-${state.habits.length + 1}`, ...(body as HabitInput) }
+      state.habits.push(habit)
+      return json(201, habit)
+    }
+    if (route === 'GET /api/habits/checks') {
+      const from = url.searchParams.get('from')!
+      const to = url.searchParams.get('to')!
+      return json(200, state.checks.filter((check) => check.date >= from && check.date <= to))
+    }
+    if (area === 'habits' && date) {
+      state.checks = state.checks.filter((check) => check.habitId !== id || check.date !== date)
+      if (method === 'PUT') state.checks.push({ habitId: id, date })
+      return noContent()
+    }
+    if (area === 'habits' && method === 'PATCH') {
+      const habit = { ...state.habits.find((item) => item.id === id)!, ...(body as HabitInput) }
+      state.habits = state.habits.map((item) => (item.id === id ? habit : item))
+      return json(200, habit)
+    }
+    if (area === 'habits' && method === 'DELETE') {
+      state.habits = state.habits.filter((item) => item.id !== id)
+      return noContent()
+    }
+    throw new Error(`Chamada inesperada à API: ${route}`)
+  }
+
+  const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+    const method = init?.method ?? 'GET'
+    const url = new URL(String(input), 'http://localhost')
+    const answer = state.answers[`${method} ${url.pathname}`]
+    if (answer) return answer()
+    return respond(method, url, typeof init?.body === 'string' ? JSON.parse(init.body) : undefined)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  /** Chamadas feitas a um método, como `'PUT /api/…'`, com o corpo. */
+  const calls = (method: string) =>
+    fetchMock.mock.calls
+      .filter(([, init]) => (init?.method ?? 'GET') === method)
+      .map(([input, init]) => ({
+        path: String(input),
+        body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
+      }))
+
+  return { state, calls }
+}
+
+/** Resposta que o teste solta quando quiser, como uma API lenta. */
+export function heldResponse() {
+  let release!: (response: Response) => void
+  const promise = new Promise<Response>((resolve) => {
+    release = resolve
+  })
+  return { answer: () => promise, release }
+}
