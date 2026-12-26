@@ -20,16 +20,9 @@
   cursor: progress;
 }
 
-/* Feito: um aro verde (tudo certo) em volta do carimbo. */
 .slot {
   display: grid;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  padding: 2px;
-}
-
-.row[aria-checked='true'] .slot {
-  border-color: var(--ok-mark);
+  padding: 4px;
 }
 
 .row:active:not(:disabled) .slot {

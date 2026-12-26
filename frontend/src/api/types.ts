@@ -13,11 +13,51 @@ export interface AuthOptions {
 export const HABIT_COLORS = ['blue', 'teal', 'purple', 'pink', 'brown', 'slate'] as const
 export type HabitColor = (typeof HABIT_COLORS)[number]
 
+/** As mesmas de HABIT_ICONS, no backend. O desenho de cada uma está em habits/habitIcons.ts. */
+export const HABIT_ICONS = [
+  'dumbbell',
+  'run',
+  'bike',
+  'swim',
+  'ball',
+  'hike',
+  'heart',
+  'water',
+  'fruit',
+  'salad',
+  'medicine',
+  'sleep',
+  'shower',
+  'no-smoking',
+  'meditation',
+  'prayer',
+  'book',
+  'study',
+  'languages',
+  'writing',
+  'work',
+  'code',
+  'guitar',
+  'music',
+  'painting',
+  'camera',
+  'games',
+  'cooking',
+  'home',
+  'plant',
+  'pet',
+  'savings',
+  'people',
+] as const
+export type HabitIcon = (typeof HABIT_ICONS)[number]
+
 export interface HabitInput {
   name: string
   /** Em quantos dias da semana a pessoa pretende fazer (1 a 7). */
   weeklyGoal: number
   color: HabitColor
+  /** `null`: sem imagem, o carimbo mostra a inicial do nome. */
+  icon: HabitIcon | null
 }
 
 export interface Habit extends HabitInput {

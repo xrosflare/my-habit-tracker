@@ -8,7 +8,7 @@ function stubFetch(answer: () => Response | Promise<Response>) {
   return fetchMock
 }
 
-const input = { name: 'Academia', weeklyGoal: 3, color: 'blue' } as const
+const input = { name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell' } as const
 
 afterEach(() => onUnauthorized(null))
 

@@ -6,8 +6,8 @@ export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana' }
 export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno' }
 export const CARLA: User = { id: 'u-carla', name: 'Carla Dias', username: 'carla' }
 
-export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue' }
-export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal' }
+export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell' }
+export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal', icon: null }
 
 type Answer = () => Response | Promise<Response>
 

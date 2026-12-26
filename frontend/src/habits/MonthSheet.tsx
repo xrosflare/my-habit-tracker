@@ -126,7 +126,7 @@ function Day({ day, isToday, disabled, done, onOpen }: DayProps) {
       {done.length > 0 && (
         <span className={styles.stamps}>
           {shown.map((habit) => (
-            <Stamp key={habit.id} name={habit.name} color={habit.color} />
+            <Stamp key={habit.id} name={habit.name} color={habit.color} icon={habit.icon} done />
           ))}
           {shown.length < done.length && <span className={styles.more}>+{done.length - shown.length}</span>}
         </span>

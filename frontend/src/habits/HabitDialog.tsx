@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { HABIT_COLORS, type Habit, type HabitColor, type HabitInput } from '../api/types'
+import { HABIT_COLORS, HABIT_ICONS, type Habit, type HabitColor, type HabitIcon, type HabitInput } from '../api/types'
 import { Dialog } from '../components/Dialog'
+import { initialOf } from '../lib/text'
 import { useToast } from '../toast/context'
+import { HABIT_ICON_ART } from './habitIcons'
 import { Stamp } from './Stamp'
 import styles from './HabitDialogs.module.css'
 
@@ -16,6 +18,7 @@ const COLOR_NAMES: Record<HabitColor, string> = {
 }
 
 const GOALS = [1, 2, 3, 4, 5, 6, 7]
+const NO_ICON = 'Sem imagem'
 const NAME_REQUIRED = 'Informe o nome do hábito'
 
 function goalText(goal: number): string {
@@ -38,6 +41,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
   const [name, setName] = useState(habit?.name ?? '')
   const [weeklyGoal, setWeeklyGoal] = useState(habit?.weeklyGoal ?? 3)
   const [color, setColor] = useState<HabitColor>(habit?.color ?? suggestedColor)
+  const [icon, setIcon] = useState<HabitIcon | null>(habit?.icon ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'saving' | 'removing' | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -54,7 +58,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
     setError(null)
     setBusy('saving')
     try {
-      await onSave({ name: trimmed, weeklyGoal, color }, habit?.id)
+      await onSave({ name: trimmed, weeklyGoal, color, icon }, habit?.id)
       close()
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : 'Tente de novo.')
@@ -100,6 +104,38 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
             </div>
 
             <fieldset className={styles.field}>
+              <legend>Qual imagem combina com ele?</legend>
+              <div className={styles.icons} data-color={color}>
+                {[null, ...HABIT_ICONS].map((option) => {
+                  const art = option && HABIT_ICON_ART[option]
+                  const label = art ? art.label : NO_ICON
+                  return (
+                    <label key={label} className={styles.icon} title={label}>
+                      <input
+                        type="radio"
+                        className="visually-hidden"
+                        name={`${id}-icon`}
+                        checked={icon === option}
+                        onChange={() => setIcon(option)}
+                      />
+                      {art ? (
+                        <art.Art aria-hidden="true" />
+                      ) : (
+                        <span className={styles.initial} aria-hidden="true">
+                          {initialOf(name) || 'A'}
+                        </span>
+                      )}
+                      <span className="visually-hidden">{label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+              <p className={styles.hint}>
+                {icon ? `${HABIT_ICON_ART[icon].label}.` : 'Sem imagem, fica a inicial do nome.'}
+              </p>
+            </fieldset>
+
+            <fieldset className={styles.field}>
               <legend>Quantas vezes por semana você pretende fazer?</legend>
               <div className={styles.goals}>
                 {GOALS.map((goal) => (
@@ -130,7 +166,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
                       checked={color === option}
                       onChange={() => setColor(option)}
                     />
-                    <Stamp name={name} color={option} size="lg" />
+                    <Stamp name={name} color={option} icon={icon} size="lg" />
                     <span className="visually-hidden">{COLOR_NAMES[option]}</span>
                   </label>
                 ))}

@@ -153,6 +153,30 @@ describe('Calendário', () => {
     expect(toasts()[0]).toHaveTextContent('Meta da semana batida: 3 de 3.')
   })
 
+  it('o dia mostra a imagem do hábito feito, com o traço de feito', async () => {
+    fakeServer({ habits: [GYM, READING], checks: { [GYM.id]: ['2026-12-09'], [READING.id]: ['2026-12-09'] } })
+    await openCalendar()
+
+    const day = dayButton('9 de dezembro')
+    expect(day.querySelector('[data-icon="dumbbell"] svg')).toBeInTheDocument()
+    // Sem imagem escolhida, fica a inicial.
+    expect(within(day).getByText('L')).toBeInTheDocument()
+    expect(within(day).getAllByTestId('feito')).toHaveLength(2)
+    expect(within(dayButton('10 de dezembro')).queryByTestId('feito')).not.toBeInTheDocument()
+  })
+
+  it('o traço de feito aparece ao marcar e some ao desmarcar', async () => {
+    fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+    expect(within(habitRow(/Academia/)).queryByTestId('feito')).not.toBeInTheDocument()
+
+    await user.click(habitRow(/Academia/))
+    expect(await within(habitRow(/Academia/)).findByTestId('feito')).toBeInTheDocument()
+
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(within(habitRow(/Academia/)).queryByTestId('feito')).not.toBeInTheDocument())
+  })
+
   it('clicar de novo desmarca', async () => {
     const { calls } = fakeServer({ habits: [GYM], checks: { [GYM.id]: [TODAY] } })
     const user = await openCalendar()
@@ -273,10 +297,40 @@ describe('Cadastro de hábito', () => {
     expect(await screen.findByRole('checkbox', { name: /Violão/ })).toHaveTextContent('0 de 5')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(calls('POST')).toEqual([
-      { path: '/api/habits', body: { name: 'Violão', weeklyGoal: 5, color: 'teal' } },
+      { path: '/api/habits', body: { name: 'Violão', weeklyGoal: 5, color: 'teal', icon: null } },
     ])
     expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
     expect(toasts()[0]).toHaveTextContent('“Violão” criado.')
+  })
+
+  it('pergunta a imagem e usa a escolhida no hábito', async () => {
+    const { calls } = fakeServer()
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+    await user.type(screen.getByLabelText('Qual é o hábito?'), 'Tocar')
+    const images = screen.getByRole('group', { name: 'Qual imagem combina com ele?' })
+    expect(within(images).getByRole('radio', { name: 'Sem imagem' })).toBeChecked()
+    await user.click(within(images).getByRole('radio', { name: 'Violão' }))
+    expect(within(images).getByText('Violão.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    const row = await screen.findByRole('checkbox', { name: /Tocar/ })
+    expect(row.querySelector('[data-icon="guitar"] svg')).toBeInTheDocument()
+    expect(calls('POST')[0].body).toMatchObject({ name: 'Tocar', icon: 'guitar' })
+  })
+
+  it('ao editar, a imagem vem marcada e dá para voltar à inicial', async () => {
+    const { calls } = fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    expect(screen.getByRole('radio', { name: 'Halter' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Sem imagem' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    await waitFor(() => expect(within(habitRow(/Academia/)).getByText('A')).toBeInTheDocument())
+    expect(calls('PATCH')[0].body).toMatchObject({ icon: null })
   })
 
   it('sem nenhum hábito, convida a cadastrar o primeiro', async () => {
@@ -329,7 +383,7 @@ describe('Cadastro de hábito', () => {
 
     await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('1 de 1, meta batida'))
     expect(calls('PATCH')).toEqual([
-      { path: `/api/habits/${GYM.id}`, body: { name: 'Academia', weeklyGoal: 1, color: 'blue' } },
+      { path: `/api/habits/${GYM.id}`, body: { name: 'Academia', weeklyGoal: 1, color: 'blue', icon: 'dumbbell' } },
     ])
   })
 
