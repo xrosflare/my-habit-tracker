@@ -24,6 +24,13 @@ export interface Habit extends HabitInput {
   id: string
 }
 
+/** O hábito com a data de criação e os dias feitos em cada mês, de todos os anos. */
+export interface HabitHistory extends Habit {
+  createdAt: string
+  /** Só os meses (`AAAA-MM`) com alguma marca. */
+  months: { month: string; count: number }[]
+}
+
 /** Um dia (`AAAA-MM-DD`) em que o hábito foi feito. */
 export interface HabitCheck {
   habitId: string

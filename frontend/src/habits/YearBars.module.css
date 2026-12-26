@@ -1,0 +1,59 @@
+.bars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month {
+  display: grid;
+  text-align: center;
+}
+
+/* A altura das barras é uma porcentagem da área sem a folga do alto, onde cabe
+   o número de um mês cheio. A linha de base é uma só, de ponta a ponta. */
+.plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 9rem;
+  padding-top: 1.375rem;
+  border-bottom: 1px solid var(--muted);
+}
+
+.count {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.375rem;
+}
+
+.bar {
+  flex: none;
+  width: min(1.5rem, calc(100% - 4px));
+  border-radius: 4px 4px 0 0;
+  background: var(--tint);
+}
+
+.label {
+  padding-top: 0.375rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+
+/* Mês que não chegou ou de antes do hábito: só o nome, apagado. */
+.month[data-empty='true'] .label {
+  color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+@media (max-width: 40rem) {
+  .plot {
+    height: 7.5rem;
+  }
+
+  .label {
+    font-size: 0.75rem;
+  }
+}

@@ -44,6 +44,14 @@ describe('cliente da API', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/habits/checks?from=2026-12-01&to=2026-12-31')
   })
 
+  it('busca a história dos hábitos', async () => {
+    const fetchMock = stubFetch(() => json(200, []))
+
+    await expect(habitsApi.history()).resolves.toEqual([])
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/habits/history')
+  })
+
   it('mostra a mensagem da API e tira o nome do campo das de validação', async () => {
     stubFetch(() => json(409, { message: 'Você já tem um hábito com esse nome' }))
     await expect(habitsApi.create(input)).rejects.toEqual(
