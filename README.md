@@ -1,0 +1,122 @@
+# Hábitos
+
+[![CI](https://github.com/xrosflare/my-habit-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/xrosflare/my-habit-tracker/actions/workflows/ci.yml)
+
+Controle de hábitos com cara de folhinha de parede. A pessoa cadastra um
+hábito, diz quantas vezes por semana pretende fazer e carimba no calendário os
+dias em que fez. O painel "Esta semana" mostra quanto falta para cada meta.
+
+| Pasta       | O que é                                                          |
+| ----------- | ---------------------------------------------------------------- |
+| `backend/`  | API em NestJS 12 + TypeORM + PostgreSQL (com `Dockerfile`)       |
+| `frontend/` | React 19 + Vite + React Router, servido por nginx no Docker      |
+| `database/` | Imagem do PostgreSQL (`Dockerfile` e script de inicialização)    |
+| raiz        | `docker-compose.yml`, `.env.example` e scripts dos dois projetos |
+
+## Como rodar
+
+Os `.env.example` já vêm prontos para o seu computador: basta copiar. Ao
+iniciar, a API aplica as migrations e cria os usuários de desenvolvimento.
+
+### Opção 1: tudo em containers (só precisa do Docker)
+
+```bash
+cp .env.example .env
+npm run docker:up        # ou: docker compose up -d --build
+```
+
+Acesse http://localhost:8090. Os dados ficam num volume (`habits_pgdata`) e
+sobrevivem a `docker compose down`. Para apagar tudo, inclusive os dados:
+`docker compose down -v`.
+
+### Opção 2: desenvolvimento local (Node.js 24 e Docker)
+
+```bash
+npm run setup                          # dependências do backend e do frontend
+cp backend/.env.example backend/.env
+npm run db:up                          # só o PostgreSQL (porta 5442)
+
+npm run dev:backend                    # API em http://localhost:3010/api
+npm run dev:frontend                   # em outro terminal: http://localhost:5183
+```
+
+## Entrada: três usuários, sem senha
+
+Por enquanto o app abre na escolha entre **Ana Souza**, **Bruno Lima** e
+**Carla Dias**, usuários fictícios criados com `DEV_LOGIN_ENABLED=true`. Cada
+um tem os próprios hábitos. A sessão fica no navegador: ao reabrir, o app vai
+direto para o calendário de quem entrou por último, até a sessão vencer.
+"Trocar de usuário", no cabeçalho, volta para a escolha.
+
+Isso é provisório. O login de verdade virá da
+[Central App](https://github.com/xrosflare/centralApp): só entra quem tem conta
+nela e recebeu acesso a este sistema (veja [PENDENCIAS.md](PENDENCIAS.md)).
+Com `NODE_ENV=production` a API se recusa a iniciar com a entrada sem senha
+ligada; sem ela, ninguém entra até o login da Central existir.
+
+## Como funciona
+
+- A meta é uma **quantidade de dias por semana** (1 a 7), em qualquer dia. A
+  semana vai de domingo a sábado.
+- Cada hábito tem **no máximo uma marca por dia**.
+- Dá para marcar hoje e dias passados; dias futuros ficam bloqueados.
+- Mudar a meta vale para todas as semanas, inclusive as passadas.
+- Excluir um hábito apaga também os dias marcados.
+
+## Variáveis de ambiente
+
+Cada `.env.example` explica, variável por variável, o que configurar. Os
+arquivos `.env` nunca vão para o git.
+
+| Arquivo                 | Quando usar                                         |
+| ----------------------- | --------------------------------------------------- |
+| `.env.example`          | Rodando tudo com Docker Compose (opção 1)           |
+| `backend/.env.example`  | Rodando a API com `npm` (opção 2)                   |
+| `frontend/.env.example` | Só se a API ficar em outro domínio (`VITE_API_URL`) |
+
+A API valida as variáveis ao iniciar e não sobe se faltar alguma obrigatória
+(`DB_USER`, `DB_PASSWORD`, `DB_NAME`).
+
+## API
+
+Todas as rotas ficam sob `/api` e, menos as públicas, exigem a sessão (cookie
+`__Host-habits_sid`). Cada pessoa só vê e altera os próprios hábitos: o de
+outra responde 404.
+
+| Método | Rota                       | Acesso  | Descrição                                            |
+| ------ | -------------------------- | ------- | ---------------------------------------------------- |
+| GET    | `/health`                  | público | Saúde da API e do banco                              |
+| GET    | `/auth/options`            | público | Usuários que podem ser escolhidos (`devUsers`)       |
+| POST   | `/auth/dev-login`          | público | Entra como o usuário (`userId`); só com `DEV_LOGIN_ENABLED=true` |
+| POST   | `/auth/logout`             | público | Encerra a sessão deste navegador                     |
+| GET    | `/auth/me`                 | sessão  | Usuário da sessão                                    |
+| GET    | `/habits`                  | sessão  | Hábitos do usuário                                   |
+| POST   | `/habits`                  | sessão  | Cria (`name`, `weeklyGoal` de 1 a 7, `color`)        |
+| PATCH  | `/habits/:id`              | sessão  | Altera qualquer um dos três campos                   |
+| DELETE | `/habits/:id`              | sessão  | Exclui o hábito e as marcas                          |
+| GET    | `/habits/checks?from&to`   | sessão  | Dias marcados no intervalo (`AAAA-MM-DD`, até 62 dias) |
+| PUT    | `/habits/:id/checks/:date` | sessão  | Marca o dia (repetir não duplica)                    |
+| DELETE | `/habits/:id/checks/:date` | sessão  | Desmarca o dia                                       |
+
+## Banco de dados
+
+O schema muda só por migrations (o `synchronize` fica desligado). Depois de
+alterar uma entidade:
+
+```bash
+cd backend
+npm run migration:generate -- src/database/migrations/NomeDaMudanca
+```
+
+## Testes
+
+```bash
+npm run lint
+npm test               # unitários do backend e testes do frontend
+npm run test:e2e       # API de ponta a ponta (precisa do banco: npm run db:up)
+npm run build
+```
+
+As regras estão em [TESTES.md](TESTES.md). O CI
+([ci.yml](.github/workflows/ci.yml)) roda tudo isso a cada push e PR, e ainda
+sobe as imagens Docker em modo de produção.

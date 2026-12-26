@@ -1,0 +1,119 @@
+# Hábitos: instruções para o Claude
+
+Controle de hábitos com aparência de calendário: a pessoa cadastra um hábito,
+diz quantas vezes por semana pretende fazer e marca os dias em que fez.
+Responda e escreva textos de interface em **português do Brasil**; nomes no
+código ficam em inglês.
+
+## Estrutura
+
+- `backend/`: API NestJS 12 (ESM), TypeORM e PostgreSQL. Documentação da versão
+  atual do Nest: https://docs.nestjs.com/llms.txt.
+- `frontend/`: React 19, Vite e React Router, com CSS Modules.
+- `database/`: imagem do PostgreSQL.
+- Raiz: `docker-compose.yml`, `.env.example` e scripts no `package.json`.
+- `.github/workflows/ci.yml`: lint, testes, e2e, build e teste de fumaça das
+  imagens Docker em todo push e PR.
+
+## Comandos
+
+```bash
+npm run setup                 # instala dependências dos dois projetos
+npm run db:up                 # só o PostgreSQL (porta 5442)
+npm run dev:backend           # API em http://localhost:3010/api
+npm run dev:frontend          # site em http://localhost:5183 (proxy de /api)
+npm run docker:up             # tudo em containers -> http://localhost:8090
+npm run lint && npm test && npm run test:e2e && npm run build   # antes de dar como pronto
+```
+
+## Relação com a Central App
+
+Este app vai ser um sistema **integrado** da Central App: sem login próprio,
+entra por ela. Por decisão do autor, a integração está **parada até o app
+funcionar como deveria**. Enquanto isso, `DEV_LOGIN_ENABLED=true` mostra três
+usuários fictícios para escolher, sem senha.
+
+- Não crie login, cadastro nem senha aqui.
+- A sessão no servidor (`SessionAuth`, `TypeOrmSessionStore`, cookie
+  `__Host-habits_sid`) já é a que a integração vai usar: não a troque por token
+  no navegador.
+- Mantenha a trava de `src/config/env.ts` que recusa `DEV_LOGIN_ENABLED=true`
+  em produção.
+- Portas e nomes são a faixa 1 do `INTEGRACAO.md` da Central: 8090 (site), 3010
+  (API), 5442 (PostgreSQL), 5183 (Vite) e prefixo `habits`. Nunca use as portas
+  da Central (8080, 3000, 5432, 5173).
+
+## Regras do domínio
+
+- A meta é a quantidade de **dias por semana** (1 a 7), em qualquer dia. A
+  semana vai de domingo a sábado.
+- Uma marca por hábito e por dia (chave primária de `habit_checks`). Marcar e
+  desmarcar são idempotentes.
+- O dia é o do calendário da pessoa, em texto `AAAA-MM-DD`, sem hora nem fuso.
+  No frontend, só `toDay` (`src/lib/calendar.ts`) olha o relógio; as outras
+  contas são com texto e UTC. Não use `new Date()` direto nas telas.
+- O servidor não sabe o fuso da pessoa: aceita marcar até o dia seguinte em
+  UTC. Quem bloqueia o futuro com exatidão é o frontend.
+
+## Regras do backend
+
+- Toda rota passa pelo guard de autenticação: abra com `@Public()` ou declare
+  quem pode usar com `@Can…`. Rota sem declaração responde 403.
+- Todo método de `HabitsService` recebe o `userId` e filtra por ele. O hábito de
+  outra pessoa responde 404, nunca 403.
+- Valide entradas com Zod (`*.schemas.ts`), com mensagens em português.
+- Nunca devolva entidades: mapeie com `to*Response`.
+- O banco muda só por migration (`npm run migration:generate`). Nunca ligue
+  `synchronize`. Leia o SQL gerado.
+- Imports relativos terminam em `.js`; testes usam Vitest (`vi.fn()`).
+
+## Regras do frontend
+
+- Chamadas à API passam por `src/api/client.ts`. Hábitos e marcas ficam em
+  `src/habits/useHabitCalendar.ts`, que refaz a leitura que cruzou com uma
+  gravação (`writes`): não grave por fora dele.
+- Identidade: folhinha de parede. Folha branca, faixa azul de caneta, números na
+  Sofia Sans Extra Condensed (`--font-display`), hoje circulado à caneta, hábito
+  como carimbo com a inicial. Use os tokens de `src/index.css`; nada de cor fixa
+  em CSS de componente, e todo token de cor existe nos dois temas.
+- Cores de status: **verde** (`--ok`; `--ok-mark` e `--ok-text` sobre a folha) é
+  tudo certo, ligado, selecionado ou meta batida; **âmbar** (`--attention`) é
+  espera ou atenção; **vermelho** (`--danger`) é erro. Por isso nenhum hábito
+  pode ser verde, âmbar ou vermelho.
+- Cor nova de hábito: `HABIT_COLORS` no backend (`habit.entity.ts`) e no frontend
+  (`api/types.ts`), `--habit-*` nos dois temas, `Stamp.module.css` e o nome em
+  `HabitDialog.tsx`.
+- Toda ação passa por `toast.action` (`src/toast/`): espera âmbar depois de 1 s,
+  verde ou vermelho no fim. Erro de formulário aparece ao lado do campo **e** no
+  aviso. O botão em andamento fica desabilitado e diz o que faz ("Salvando…").
+- Mantenha responsivo, com foco visível e `prefers-reduced-motion`.
+
+## Variáveis de ambiente
+
+Ao criar ou mudar uma variável, atualize `backend/src/config/env.ts`,
+`backend/.env.example`, `.env.example`, `docker-compose.yml` e, se preciso, o
+`ci.yml`. Arquivos `.env` nunca são commitados.
+
+## Testes
+
+@TESTES.md
+
+## Aprendizado
+
+Teste que falhou sem ser de propósito, comando quebrado ou suposição errada vira
+lição em `aprendizado/` antes de dar a tarefa como pronta
+([como escrever](aprendizado/README.md)). Só o índice fica sempre no contexto:
+
+@aprendizado/INDICE.md
+
+## Pendências
+
+Percebeu algo que falta durante outra tarefa? Anote em
+[PENDENCIAS.md](PENDENCIAS.md) e siga. Item resolvido sai da lista no mesmo PR.
+
+## Commits e pull requests
+
+- Commits pequenos, no formato Conventional Commits com descrição em português
+  (`feat(backend): ...`, `docs: ...`).
+- Sem linhas de co-autoria nem assinaturas de IA em commits e PRs.
+- Só faça commit ou push quando a pessoa pedir.
