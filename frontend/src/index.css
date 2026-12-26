@@ -1,0 +1,199 @@
+:root {
+  /* Folhinha de parede: folha branca numa parede fria, tinta azul de caneta. */
+  --wall: #e3e8f4;
+  --sheet: #ffffff;
+  --sheet-hover: #f1f4fc;
+  --ink: #1b1f45;
+  --muted: #575d87;
+  --line: #ccd3e8;
+  --pen: #2b3fc7;
+  --pen-hover: #2233a6;
+  --on-pen: #ffffff;
+
+  /* Avisos (toasts): escuros nos dois temas, para a lâmpada de status brilhar. */
+  --chrome: #1b1f45;
+  --chrome-edge: transparent;
+  --on-chrome: #e9ebfa;
+  --danger-on-chrome: #ff9d91;
+
+  /* Luzes de status, iguais em todo lugar: verde neon = tudo certo (sucesso,
+     meta batida, ligado, selecionado); âmbar = atenção ou espera; vermelho
+     (--danger) = erro. */
+  --ok: #39ff88;
+  --ok-glow: rgb(57 255 136 / 0.5);
+  /* O mesmo verde para marcas sobre a folha clara, onde o neon puro some. */
+  --ok-mark: #12a150;
+  /* E para texto pequeno sobre a folha. */
+  --ok-text: #0b7539;
+  --attention: #f0b400;
+  --attention-glow: rgb(240 180 0 / 0.45);
+  --danger: #a3241c;
+  --danger-bg: #fbecea;
+
+  /* Tintas dos carimbos (HABIT_COLORS). Sem verde, âmbar nem vermelho. */
+  --habit-blue: #2f55d4;
+  --habit-teal: #0b7a87;
+  --habit-purple: #7a3fc4;
+  --habit-pink: #c2327a;
+  --habit-brown: #8a5a2b;
+  --habit-slate: #56607a;
+  /* Letra dentro do carimbo. */
+  --on-habit: #ffffff;
+
+  --backdrop: rgb(27 31 69 / 0.45);
+  --shadow-sheet: 0 1px 0 rgb(27 31 69 / 0.08), 0 1.25rem 2.5rem -1.25rem rgb(27 31 69 / 0.35);
+  --shadow-overlay: 0 1.5rem 4rem rgb(27 31 69 / 0.28);
+  color-scheme: light;
+
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.25rem;
+  --text-lg: 1.75rem;
+  --text-xl: 2.5rem;
+
+  --radius-sm: 6px;
+  --radius-lg: 10px;
+
+  /* Números e nomes de mês: condensada e pesada, como nas folhinhas impressas. */
+  --font-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  font-family: 'Sofia Sans Variable', system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--wall);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Modo escuro: a mesma folhinha com a luz apagada. As tintas clareiam, e a
+   letra do carimbo escurece. As luzes de status continuam as mesmas. */
+:root[data-theme='dark'] {
+  --wall: #12153a;
+  --sheet: #1c2050;
+  --sheet-hover: #262b63;
+  --ink: #e9ebfa;
+  --muted: #a7add6;
+  --line: #363c7a;
+  --pen: #4256dc;
+  --pen-hover: #5669ea;
+  --chrome: #0b0d29;
+  --chrome-edge: #363c7a;
+  --ok-glow: rgb(57 255 136 / 0.4);
+  --ok-mark: #39ff88;
+  --ok-text: #39ff88;
+  --attention-glow: rgb(240 180 0 / 0.35);
+  --danger: #ff9d91;
+  --danger-bg: #43203f;
+  --habit-blue: #92a8ff;
+  --habit-teal: #5cc8d6;
+  --habit-purple: #c09bff;
+  --habit-pink: #ff8fc4;
+  --habit-brown: #d9a877;
+  --habit-slate: #aab4ce;
+  --on-habit: #12153a;
+  --backdrop: rgb(5 6 20 / 0.7);
+  --shadow-sheet: 0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / 0.6);
+  --shadow-overlay: 0 1.5rem 4rem rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.page-status {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Botões de texto: cheio (a ação principal da tela) e de contorno. */
+.button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.button-primary {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.button-primary:hover:not(:disabled) {
+  background: var(--pen-hover);
+}
+
+.button-outline {
+  border-color: var(--line);
+  background: transparent;
+}
+
+.button-outline:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.button-danger {
+  border-color: currentColor;
+  background: transparent;
+  color: var(--danger);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
