@@ -56,3 +56,8 @@ Nada pendente.
   vezes por semana você pretende fazer?" passa da borda em até 390 px. Aberta já
   no tamanho certo, sai direito. Visto no WebKit do Playwright; falta conferir num
   iPhone. Em `HabitDialog.tsx`. *Origem:* dicas nos botões (2026-12-26).
+- [ ] **Aviso em cima do campo com erro, no celular** (frontend). Em telas
+  estreitas, o aviso vermelho aparece sobre a janela do hábito e cobre o campo e a
+  mensagem ao lado dele por 8 s, ou até ser fechado. Vale mostrar o aviso embaixo
+  quando houver uma janela aberta. Em `Toaster.module.css`. *Origem:* limite do nome
+  (2026-12-26).
