@@ -118,6 +118,12 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 - Toda ação passa por `toast.action` (`src/toast/`): espera âmbar depois de 1 s,
   verde ou vermelho no fim. Erro de formulário aparece ao lado do campo **e** no
   aviso. O botão em andamento fica desabilitado e diz o que faz ("Salvando…").
+- Todo botão, campo e ícone tem dica (`title`): o que o clique faz agora, o que
+  preencher ou o que o desenho indica; bloqueado, o motivo. Ela completa o
+  `<label>` e o `aria-label`, não os substitui. Cite o hábito ou o dia, para não
+  repetir a mesma dica. `Stamp` só recebe `title` fora de um botão ou nos dias do
+  mês; no resto vale a do botão. `hintProblems` (`src/test/hints.ts`) acusa o que
+  faltar.
 - Mantenha responsivo, com foco visível e `prefers-reduced-motion`.
 
 ## Variáveis de ambiente
