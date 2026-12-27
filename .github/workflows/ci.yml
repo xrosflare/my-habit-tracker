@@ -69,7 +69,7 @@ jobs:
       DB_USER: habits
       DB_PASSWORD: habits
       DB_NAME: habits
-      DEV_LOGIN_ENABLED: true
+      # A Central dos e2e é falsa e fica em memória (backend/test/central.ts).
     steps:
       - uses: actions/checkout@v7
         with:
@@ -95,9 +95,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Sobe como em produção: a trava do env.ts vale (sem entrada sem senha).
+      # Sobe como em produção, com credenciais de mentira e nenhuma Central no ar.
       NODE_ENV: production
-      DEV_LOGIN_ENABLED: false
+      APP_URL: http://localhost:8090
+      CENTRAL_ISSUER: http://localhost:8080
+      CENTRAL_CLIENT_ID: habits-ci
+      CENTRAL_CLIENT_SECRET: segredo-descartavel-do-ci
     steps:
       - uses: actions/checkout@v7
         with:
@@ -111,20 +114,24 @@ jobs:
           set -euo pipefail
           site=http://localhost:8090
           status() { curl --silent --output /dev/null --write-out '%{http_code}' "$@"; }
+          target() { curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "$@"; }
           # A API responde pelo proxy /api do nginx; o site e a rota do React
           # Router (fallback da SPA), pelo index.html.
           curl --fail --silent --show-error "$site/api/health" | grep -q '"status":"ok"'
           curl --fail --silent --show-error "$site/" | grep -q '<div id="root">'
           curl --fail --silent --show-error "$site/ano" | grep -q '<div id="root">'
+          curl --fail --silent --show-error "$site/saiu" | grep -q '<div id="root">'
           # Rota protegida sem sessão: 401.
           test "$(status "$site/api/habits")" = 401
-          # Em produção ninguém entra sem senha: a lista vem vazia, e escolher dá 403.
-          curl --fail --silent --show-error "$site/api/auth/options" | grep -q '"devUsers":\[\]'
-          test "$(status --request POST --header 'Content-Type: application/json' \
-            --data '{"userId":"00000000-0000-4000-8000-000000000000"}' "$site/api/auth/dev-login")" = 403
+          # Sem a Central ninguém entra: a pessoa vai para a página que explica.
+          test "$(target "$site/api/auth/oidc/central/login")" = "302 $site/nao-entrou?motivo=central"
+          # O aviso de saída vem de um servidor, sem Origin: passa pelo nginx e pela
+          # proteção contra CSRF (não é 403). Sem a Central não há como conferir a
+          # assinatura, então ele não é aceito: 503, nunca 204.
+          test "$(status --request POST --data 'logout_token=falso' "$site/api/auth/backchannel-logout")" = 503
           # POST do próprio site passa pela proteção contra CSRF; o de outra origem, não.
           test "$(status --request POST --header "Origin: $site" \
-            --header 'Sec-Fetch-Site: same-origin' "$site/api/auth/logout")" = 204
+            --header 'Sec-Fetch-Site: same-origin' "$site/api/auth/logout")" = 200
           test "$(status --request POST --header 'Origin: https://malicioso.exemplo.com' \
             --header 'Sec-Fetch-Site: cross-site' "$site/api/auth/logout")" = 403
       - name: Logs dos containers, se algo falhou

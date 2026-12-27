@@ -7,6 +7,44 @@ const csv = z.string().transform((value) =>
     .filter(Boolean),
 );
 
+/** Opcional de verdade: `VARIAVEL=` (vazia no .env) conta como ausente. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    schema.optional(),
+  );
+
+export const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
+  'localhost',
+  '127.0.0.1',
+  '[::1]',
+]);
+
+/**
+ * Só o endereço de um site (`https://habitos.exemplo.com`). `http` apenas na
+ * própria máquina: por ele passam o código do login e o cookie de sessão.
+ */
+const siteUrl = (name: string) =>
+  z.string({ error: `${name} é obrigatória` }).refine((value) => {
+    const url = URL.parse(value);
+    return (
+      url !== null &&
+      url.origin === value &&
+      (url.protocol === 'https:' ||
+        (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)))
+    );
+  }, `${name} deve ser só o endereço, com https:// e sem barra no fim (http:// apenas em localhost)`);
+
+/** Vem da Central, na tela do login único deste sistema. */
+const centralCredential = (name: string) =>
+  z
+    .string({ error: `${name} é obrigatória` })
+    .trim()
+    .min(
+      1,
+      `${name} é obrigatória: na Central, abra Administração > Sistemas > Editar > Ligar login único`,
+    );
+
 const DURATION_UNITS = {
   s: 1_000,
   m: 60_000,
@@ -37,7 +75,16 @@ const SESSION_TOUCH_INTERVAL_MS = 60_000;
  * Variáveis de ambiente validadas na inicialização: a aplicação não sobe com
  * configuração faltando ou inválida.
  */
-const baseEnvSchema = z.object({
+const databaseEnvSchema = z.object({
+  DB_HOST: z.string().min(1).default('localhost'),
+  DB_PORT: z.coerce.number().int().positive().default(5442),
+  DB_USER: z.string().min(1),
+  DB_PASSWORD: z.string().min(1),
+  DB_NAME: z.string().min(1),
+  DB_SSL: z.stringbool().default(false),
+});
+
+const baseEnvSchema = databaseEnvSchema.extend({
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
@@ -45,12 +92,17 @@ const baseEnvSchema = z.object({
   CORS_ORIGINS: csv.default(['http://localhost:5183']),
   TRUST_PROXY: z.stringbool().default(false),
 
-  DB_HOST: z.string().min(1).default('localhost'),
-  DB_PORT: z.coerce.number().int().positive().default(5442),
-  DB_USER: z.string().min(1),
-  DB_PASSWORD: z.string().min(1),
-  DB_NAME: z.string().min(1),
-  DB_SSL: z.stringbool().default(false),
+  /** Endereço deste site no navegador: a Central devolve a pessoa a ele. */
+  APP_URL: siteUrl('APP_URL'),
+  /** Endereço da Central no navegador: o `iss` dos tokens. */
+  CENTRAL_ISSUER: siteUrl('CENTRAL_ISSUER'),
+  CENTRAL_CLIENT_ID: centralCredential('CENTRAL_CLIENT_ID'),
+  CENTRAL_CLIENT_SECRET: centralCredential('CENTRAL_CLIENT_SECRET'),
+  /**
+   * Num container, o nome que leva ao `localhost` do computador, onde está a
+   * Central. Vazia fora do Docker.
+   */
+  LOCALHOST_GATEWAY: optional(z.string().min(1)),
 
   /** Tempo sem uso que encerra a sessão: cada requisição renova o prazo. */
   SESSION_IDLE_TTL: duration('SESSION_IDLE_TTL').default('2h'),
@@ -58,18 +110,9 @@ const baseEnvSchema = z.object({
   SESSION_ABSOLUTE_TTL: duration('SESSION_ABSOLUTE_TTL').default('12h'),
 
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
-
-  /**
-   * Entrada provisória, até o login único da Central: cria os três usuários de
-   * desenvolvimento e deixa escolher um deles, sem senha.
-   */
-  DEV_LOGIN_ENABLED: z.stringbool().default(false),
 });
 
-/**
- * Regras entre variáveis: prazos da sessão coerentes e, em produção, nada de
- * entrar sem senha.
- */
+/** Regras entre variáveis: os prazos da sessão precisam ser coerentes. */
 export const envSchema = baseEnvSchema.superRefine((env, ctx) => {
   const idle = durationToMs(env.SESSION_IDLE_TTL);
   if (idle <= SESSION_TOUCH_INTERVAL_MS) {
@@ -87,21 +130,24 @@ export const envSchema = baseEnvSchema.superRefine((env, ctx) => {
         'SESSION_IDLE_TTL não pode ser maior que SESSION_ABSOLUTE_TTL, a validade máxima da sessão',
     });
   }
-
-  if (env.NODE_ENV === 'production' && env.DEV_LOGIN_ENABLED) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['DEV_LOGIN_ENABLED'],
-      message:
-        'DEV_LOGIN_ENABLED deixa qualquer pessoa entrar sem senha e não é permitido com NODE_ENV=production',
-    });
-  }
 });
 
 export type Env = z.infer<typeof envSchema>;
+export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
 
-export function validateEnv(raw: Record<string, unknown>): Env {
-  const result = envSchema.safeParse(raw);
+export const validateEnv = (raw: Record<string, unknown>): Env =>
+  parse(envSchema, raw);
+
+/** Só o banco: as migrations pela linha de comando não falam com a Central. */
+export const validateDatabaseEnv = (
+  raw: Record<string, unknown>,
+): DatabaseEnv => parse(databaseEnvSchema, raw);
+
+function parse<T extends z.ZodType>(
+  schema: T,
+  raw: Record<string, unknown>,
+): z.infer<T> {
+  const result = schema.safeParse(raw);
   if (!result.success) {
     throw new Error(
       `Configuração inválida no .env:\n${z.prettifyError(result.error)}`,

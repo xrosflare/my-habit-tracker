@@ -17,13 +17,28 @@ a mês.
 
 ## Como rodar
 
-Os `.env.example` já vêm prontos para o seu computador: basta copiar. Ao
-iniciar, a API aplica as migrations e cria os usuários de desenvolvimento.
+Quem faz o login é a [Central App](https://github.com/xrosflare/centralApp): ela
+precisa estar rodando antes (no seu computador, em http://localhost:8080). Ao
+iniciar, a API aplica as migrations sozinha.
+
+### Antes de tudo: cadastrar na Central
+
+Uma vez só, com uma conta de administrador da Central:
+
+1. Em **Administração → Sistemas**, cadastre o Hábitos com a URL
+   `http://localhost:8090`.
+2. Abra **Editar → Ligar login único**. Os endereços já vêm preenchidos; para
+   usar também o Vite (opção 2), acrescente
+   `http://localhost:5183/api/auth/oidc/central/callback` em "Retorno do login" e
+   `http://localhost:5183/saiu` em "Retorno da saída".
+3. A Central mostra `CENTRAL_CLIENT_ID` e `CENTRAL_CLIENT_SECRET` **uma vez**:
+   cole os dois no `.env`.
+4. Em **Administração → Usuários**, libere o Hábitos para quem vai usar.
 
 ### Opção 1: tudo em containers (só precisa do Docker)
 
 ```bash
-cp .env.example .env
+cp .env.example .env     # preencha CENTRAL_CLIENT_ID e CENTRAL_CLIENT_SECRET
 npm run docker:up        # ou: docker compose up -d --build
 ```
 
@@ -35,7 +50,7 @@ sobrevivem a `docker compose down`. Para apagar tudo, inclusive os dados:
 
 ```bash
 npm run setup                          # dependências do backend e do frontend
-cp backend/.env.example backend/.env
+cp backend/.env.example backend/.env   # preencha as credenciais da Central
 npm run db:up                          # só o PostgreSQL (porta 5442)
 
 npm run dev:backend                    # API em http://localhost:3010/api
@@ -45,19 +60,26 @@ npm run dev:frontend                   # em outro terminal: http://localhost:518
 No Safari, a entrada não funciona em `http://localhost`: ele só guarda o cookie da
 sessão com HTTPS. No computador, use Chrome, Edge ou Firefox.
 
-## Entrada: três usuários, sem senha
+Pelo Vite, sair na Central não derruba a sessão na hora: o aviso dela vai para um
+endereço só, o da porta 8090. A sessão cai na conferência seguinte, em até 5
+minutos.
 
-Por enquanto o app abre na escolha entre **Ana Souza**, **Bruno Lima** e
-**Carla Dias**, usuários fictícios criados com `DEV_LOGIN_ENABLED=true`. Cada
-um tem os próprios hábitos. A sessão fica no navegador: ao reabrir, o app vai
-direto para o calendário de quem entrou por último, até a sessão vencer.
-"Trocar de usuário", no cabeçalho, volta para a escolha.
+## Entrada: pela Central
 
-Isso é provisório. O login de verdade virá da
-[Central App](https://github.com/xrosflare/centralApp): só entra quem tem conta
-nela e recebeu acesso a este sistema (veja [PENDENCIAS.md](PENDENCIAS.md)).
-Com `NODE_ENV=production` a API se recusa a iniciar com a entrada sem senha
-ligada; sem ela, ninguém entra até o login da Central existir.
+O app não tem cadastro, login nem senha. Sem sessão, ele leva à Central; quem já
+entrou nela passa direto, sem digitar nada. Só entra quem tem conta ativa e o
+Hábitos liberado pelo administrador.
+
+A sessão daqui depende da sessão da Central:
+
+- **Sair** encerra as duas e as dos outros sistemas abertos.
+- Sair na Central, ser desativado ou perder o acesso derruba a sessão daqui na
+  hora, pelo aviso que a Central manda.
+- Se o aviso se perder, a conferência a cada 5 minutos encerra a sessão.
+- Se a Central ficar fora do ar, o app espera: responde que ela não respondeu,
+  sem encerrar a sessão, e volta a funcionar quando ela voltar.
+
+O contrato completo está no `INTEGRACAO.md` da Central.
 
 ## Como funciona
 
@@ -83,23 +105,26 @@ arquivos `.env` nunca vão para o git.
 | ----------------------- | --------------------------------------------------- |
 | `.env.example`          | Rodando tudo com Docker Compose (opção 1)           |
 | `backend/.env.example`  | Rodando a API com `npm` (opção 2)                   |
-| `frontend/.env.example` | Só se a API ficar em outro domínio (`VITE_API_URL`) |
+| `frontend/.env.example` | Normalmente não precisa                              |
 
-A API valida as variáveis ao iniciar e não sobe se faltar alguma obrigatória
-(`DB_USER`, `DB_PASSWORD`, `DB_NAME`).
+A API valida as variáveis ao iniciar e não sobe se faltar alguma obrigatória:
+`APP_URL`, `CENTRAL_ISSUER`, `CENTRAL_CLIENT_ID`, `CENTRAL_CLIENT_SECRET`,
+`DB_USER`, `DB_PASSWORD` e `DB_NAME`.
 
 ## API
 
 Todas as rotas ficam sob `/api` e, menos as públicas, exigem a sessão (cookie
 `__Host-habits_sid`). Cada pessoa só vê e altera os próprios hábitos: o de
-outra responde 404.
+outra responde 404. Com a Central fora do ar, a conferência da sessão responde 503.
 
 | Método | Rota                       | Acesso  | Descrição                                            |
 | ------ | -------------------------- | ------- | ---------------------------------------------------- |
 | GET    | `/health`                  | público | Saúde da API e do banco                              |
-| GET    | `/auth/options`            | público | Usuários que podem ser escolhidos (`devUsers`)       |
-| POST   | `/auth/dev-login`          | público | Entra como o usuário (`userId`); só com `DEV_LOGIN_ENABLED=true` |
-| POST   | `/auth/logout`             | público | Encerra a sessão deste navegador                     |
+| GET    | `/auth/oidc/central/login` | público | Leva à Central; `redirectTo` é a página de volta     |
+| GET    | `/auth/oidc/central/callback` | público | Volta da Central: confere e abre a sessão         |
+| POST   | `/auth/backchannel-logout` | público | Aviso de saída da Central; só vale assinado por ela  |
+| POST   | `/auth/logout`             | público | Encerra a sessão e devolve a saída da Central (`redirectTo`) |
+| GET    | `/auth/central`            | público | Leva ao portal da Central                            |
 | GET    | `/auth/me`                 | sessão  | Usuário da sessão                                    |
 | GET    | `/habits`                  | sessão  | Hábitos do usuário                                   |
 | POST   | `/habits`                  | sessão  | Cria (`name`, `weeklyGoal` de 1 a 7, `color` e, opcional, `icon`) |

@@ -4,15 +4,17 @@ import { json } from './api'
 
 export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana' }
 export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno' }
-export const CARLA: User = { id: 'u-carla', name: 'Carla Dias', username: 'carla' }
 
 export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell' }
 export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal', icon: null }
 
+/** Para onde a API manda o navegador depois de sair. */
+export const CENTRAL_SIGN_OUT = 'http://localhost:8080/oidc/logout?id_token_hint=abc'
+
 type Answer = () => Response | Promise<Response>
 
 interface FakeServer {
-  /** Quem está na sessão; `null` mostra a escolha de usuário. */
+  /** Quem está na sessão; `null` leva à Central. */
   user?: User | null
   habits?: Habit[]
   /** Dias já marcados, por hábito. */
@@ -41,14 +43,9 @@ export function fakeServer({ user = ANA, habits = [], checks = {}, createdAt = {
     const [, , area, id, , date] = url.pathname.split('/')
     const route = `${method} ${url.pathname}`
 
-    if (route === 'GET /api/auth/options') return json(200, { devUsers: [ANA, BRUNO, CARLA] })
-    if (route === 'POST /api/auth/dev-login') {
-      state.user = [ANA, BRUNO, CARLA].find((item) => item.id === (body as { userId: string }).userId) ?? null
-      return json(200, state.user)
-    }
     if (route === 'POST /api/auth/logout') {
       state.user = null
-      return noContent()
+      return json(200, { redirectTo: CENTRAL_SIGN_OUT })
     }
     if (!state.user) return json(401, { message: 'Unauthorized' })
     if (route === 'GET /api/auth/me') return json(200, state.user)

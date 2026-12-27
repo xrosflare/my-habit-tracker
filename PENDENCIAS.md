@@ -13,15 +13,7 @@ O que falta e foi percebido durante outras tarefas. Não é o roteiro do produto
 
 ## Alta
 
-- [ ] **Login pela Central App** (backend, frontend). Parado por decisão do
-  autor até o app funcionar como deveria. Depende do provedor de login da
-  Central, que ainda não existe (passos 2 a 6 de "O que falta na Central", no
-  `INTEGRACAO.md` de lá). Já decidido: sem conta na Central o app não abre e
-  manda para o login dela, e só entra quem o administrador liberar. Aqui, trocar
-  `POST /auth/dev-login` e a `ChooseUserPage` pelo fluxo OpenID Connect, ligar
-  `users` ao `sub` da Central (hoje a tabela só tem nome e `username`), receber
-  o aviso de saída e revalidar a sessão a cada 5 minutos. *Origem:* criação do
-  projeto (2026-12-26).
+Nada pendente.
 
 ## Média
 
@@ -35,6 +27,11 @@ O que falta e foi percebido durante outras tarefas. Não é o roteiro do produto
   testes no projeto e um job no `ci.yml`, com HTTPS para o WebKit. *Origem:*
   imagem do hábito (2026-12-26).
 
+- [ ] **Dados de quem foi excluído na Central** (backend). A Central avisa que o
+  login acabou, mas não que a conta foi apagada: os hábitos dessa pessoa ficam
+  no banco sem dono que entre. Vale decidir por quanto tempo guardar e como
+  apagar. Em `users`, ligada ao `sub`. *Origem:* login pela Central (2026-12-26).
+
 ## Baixa
 
 - [ ] **Telas muito largas** (frontend). O conteúdo para em 84rem (1344 px): num
@@ -46,3 +43,7 @@ O que falta e foi percebido durante outras tarefas. Não é o roteiro do produto
   leitura das semanas passadas: "3 de 3" vira "3 de 5". Só importa quando houver
   relatório de semanas anteriores. Em `habits.weekly_goal`. *Origem:* criação do
   projeto (2026-12-26).
+- [ ] **`VITE_API_URL` sem uso** (frontend). Com o login pela Central, a API
+  precisa estar no endereço do site (`APP_URL`), então a variável só serve vazia.
+  Tirar do `client.ts`, do `Dockerfile`, do `docker-compose.yml` e dos
+  `.env.example`. *Origem:* login pela Central (2026-12-26).

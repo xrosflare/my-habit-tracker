@@ -1,12 +1,8 @@
+/** Quem está na sessão, com os dados que vieram da Central. */
 export interface User {
   id: string
   name: string
-  username: string
-}
-
-export interface AuthOptions {
-  /** Usuários que podem ser escolhidos na entrada (vazio se a escolha estiver desligada). */
-  devUsers: User[]
+  username: string | null
 }
 
 /** As mesmas de HABIT_COLORS, no backend. O tom de cada uma está em index.css. */

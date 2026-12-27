@@ -34,8 +34,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      # Sem .env, assume produção: a trava recusa a entrada sem senha. O
-      # .env.example liga o modo local (development).
+      # Sem .env, assume produção. O .env.example liga o modo local (development).
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8090}
@@ -51,8 +50,17 @@ services:
       SESSION_IDLE_TTL: ${SESSION_IDLE_TTL:-2h}
       SESSION_ABSOLUTE_TTL: ${SESSION_ABSOLUTE_TTL:-12h}
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
-      # true mostra a escolha entre 3 usuários, sem senha (só fora de produção).
-      DEV_LOGIN_ENABLED: ${DEV_LOGIN_ENABLED:-false}
+      # Login pela Central. Sem as credenciais a API não sobe e diz como gerar.
+      # Vazias aqui, e não obrigatórias (:?), para "up db" funcionar sem elas.
+      APP_URL: ${APP_URL:-http://localhost:8090}
+      CENTRAL_ISSUER: ${CENTRAL_ISSUER:-http://localhost:8080}
+      CENTRAL_CLIENT_ID: ${CENTRAL_CLIENT_ID:-}
+      CENTRAL_CLIENT_SECRET: ${CENTRAL_CLIENT_SECRET:-}
+      # A Central em http://localhost:8080 é a do computador, não a do container.
+      LOCALHOST_GATEWAY: ${LOCALHOST_GATEWAY:-host.docker.internal}
+    extra_hosts:
+      # No Docker Desktop o nome já existe; no Linux, não.
+      - "host.docker.internal:host-gateway"
     ports:
       - "${BACKEND_PORT:-3010}:3000"
 

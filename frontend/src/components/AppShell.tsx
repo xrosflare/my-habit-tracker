@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import type { User } from '../api/types'
 import { useApiBusy } from '../api/useApiBusy'
+import { CENTRAL_URL } from '../auth/central'
 import { useAuth } from '../auth/context'
 import { ThemeToggle } from './ThemeToggle'
 import { useHeaderBottom } from './useHeaderBottom'
@@ -18,7 +19,7 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
 
   async function handleLeave() {
     setLeaving(true)
-    // Deu certo: a tela troca para a escolha. Falhou: o aviso explica, e o botão volta.
+    // Deu certo: o navegador vai para a Central. Falhou: o aviso explica, e o botão volta.
     if (!(await leave())) setLeaving(false)
   }
 
@@ -27,15 +28,18 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
       <header ref={setHeader} className={styles.header}>
         <div className={styles.brand}>
           <p className={styles.wordmark}>Hábitos</p>
-          <NavLink to="/ano" className={styles.year}>
+          <NavLink to="/ano" className={styles.action}>
             Visão do ano
           </NavLink>
         </div>
         <div className={styles.account}>
           <ThemeToggle />
           <span className={styles.userName}>{user.name}</span>
-          <button type="button" className={styles.leave} disabled={leaving} onClick={() => void handleLeave()}>
-            {leaving ? 'Saindo…' : 'Trocar de usuário'}
+          <a href={CENTRAL_URL} className={styles.action}>
+            Voltar para a Central
+          </a>
+          <button type="button" className={styles.action} disabled={leaving} onClick={() => void handleLeave()}>
+            {leaving ? 'Saindo…' : 'Sair'}
           </button>
         </div>
         {/* A linha âmbar (atenção: esperando a API) corre na base do cabeçalho. */}

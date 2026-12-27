@@ -11,6 +11,7 @@ Nenhuma lição ainda.
 
 - [Safari e cookie Secure no localhost](frontend-safari-cookie-secure-localhost.md): o WebKit não guarda a sessão em `http://localhost`; teste nele por HTTPS e não afrouxe o cookie.
 - [Textos colados em telas estreitas](frontend-textos-colados-telas-estreitas.md): em grade de colunas iguais, meça o texto contra a coluna e olhe a foto em 280 px; medir só rolagem não basta.
+- [Trava de ida e volta no login](frontend-trava-de-ida-e-volta-no-login.md): para saber se a pessoa voltou da Central, use a marca no endereço (`#entrou`), não o tempo; percorra também os caminhos de quem desiste no meio.
 
 ## Testes e banco
 
@@ -18,4 +19,4 @@ Nenhuma lição ainda.
 
 ## Git e ferramentas
 
-Nenhuma lição ainda.
+- [Teste de fumaça antes do CI](ferramentas-teste-de-fumaca-antes-do-ci.md): mudou o passo do Docker no `ci.yml`, rode o trecho aqui com as variáveis do job antes de enviar; no CI não há Central no ar.

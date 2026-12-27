@@ -29,17 +29,22 @@ npm run lint && npm test && npm run test:e2e && npm run build   # antes de dar c
 
 ## Relação com a Central App
 
-Este app vai ser um sistema **integrado** da Central App: sem login próprio,
-entra por ela. Por decisão do autor, a integração está **parada até o app
-funcionar como deveria**. Enquanto isso, `DEV_LOGIN_ENABLED=true` mostra três
-usuários fictícios para escolher, sem senha.
+Este app é um sistema **integrado** da Central App: não tem login próprio, e quem
+diz quem é o usuário, e se pode entrar, é ela. O contrato é o `INTEGRACAO.md` da
+Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
-- Não crie login, cadastro nem senha aqui.
-- A sessão no servidor (`SessionAuth`, `TypeOrmSessionStore`, cookie
-  `__Host-habits_sid`) já é a que a integração vai usar: não a troque por token
-  no navegador.
-- Mantenha a trava de `src/config/env.ts` que recusa `DEV_LOGIN_ENABLED=true`
-  em produção.
+- Não crie login, cadastro nem senha aqui, nem um atalho para entrar sem a
+  Central em desenvolvimento. Os testes têm a Central falsa deles
+  (`backend/test/central.ts`).
+- O id do usuário é o `sub` da Central. Nome e `username` vêm dela a cada login:
+  não os edite aqui nem use o `username` para identificar alguém.
+- A sessão fica no servidor (`TypeOrmSessionStore`, cookie `__Host-habits_sid`),
+  presa ao `sid` da Central. Nenhum token vai para o navegador.
+- Caminhos que derrubam a sessão, e os três precisam continuar funcionando: o
+  aviso de saída (`POST /auth/backchannel-logout`), a conferência a cada 5
+  minutos (`CentralSessions.isStillValid`) e o "Sair".
+- Central recusou a renovação: a sessão acaba (401). Central não respondeu: 503,
+  sem encerrar nada e sem deixar passar.
 - Portas e nomes são a faixa 1 do `INTEGRACAO.md` da Central: 8090 (site), 3010
   (API), 5442 (PostgreSQL), 5183 (Vite) e prefixo `habits`. Nunca use as portas
   da Central (8080, 3000, 5432, 5173).
@@ -73,6 +78,10 @@ usuários fictícios para escolher, sem senha.
 - Chamadas à API passam por `src/api/client.ts`. Hábitos e marcas ficam em
   `src/habits/useHabitCalendar.ts`, que refaz a leitura que cruzou com uma
   gravação (`writes`): não grave por fora dele.
+- Sem sessão, ou com qualquer 401, o `AuthProvider` leva à Central
+  (`src/auth/central.ts`), que tem a trava contra ida e volta sem fim. As páginas
+  `/saiu` e `/nao-entrou` são públicas e ficam fora dele. Para sair do React, use
+  `leaveFor` (`src/lib/leave.ts`), que os testes trocam por um espião.
 - Identidade: folhinha de parede. Folha branca, faixa azul de caneta, números na
   Sofia Sans Extra Condensed (`--font-display`), hoje circulado à caneta, hábito
   como carimbo com a imagem escolhida ou a inicial. Use os tokens de `src/index.css`; nada de cor fixa

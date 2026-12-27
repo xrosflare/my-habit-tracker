@@ -1,7 +1,7 @@
 /**
  * Hábitos e marcas contra o PostgreSQL do .env. Requer o banco rodando
- * (`npm run db:up` na raiz) e DEV_LOGIN_ENABLED=true. Cria hábitos com nome
- * próprio e os apaga no fim: os de quem desenvolve ficam como estavam.
+ * (`npm run db:up` na raiz). Cria pessoas próprias e as apaga no fim, com os
+ * hábitos delas: os de quem desenvolve ficam como estavam.
  */
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
@@ -10,7 +10,13 @@ import type {
   HabitHistoryResponse,
   HabitResponse,
 } from '../src/habits/habit.response.js';
-import { createApp, signInAs, type Session } from './app.js';
+import {
+  createApp,
+  newPerson,
+  removePeople,
+  signInAs,
+  type Session,
+} from './app.js';
 
 const suffix = Date.now().toString(36);
 
@@ -18,7 +24,6 @@ describe('Hábitos (e2e)', () => {
   let app: NestExpressApplication;
   let ana: Session;
   let bruno: Session;
-  const created: { session: Session; id: string }[] = [];
 
   /** Requisição já com o cookie da sessão. */
   const as = (
@@ -42,9 +47,7 @@ describe('Hábitos (e2e)', () => {
         icon: 'dumbbell',
       })
       .expect(201);
-    const habit = response.body as HabitResponse;
-    created.push({ session, id: habit.id });
-    return habit;
+    return response.body as HabitResponse;
   };
 
   const checksOf = async (session: Session, habitId: string) => {
@@ -59,15 +62,14 @@ describe('Hábitos (e2e)', () => {
   };
 
   beforeAll(async () => {
-    app = await createApp();
-    ana = await signInAs(app, 'ana');
-    bruno = await signInAs(app, 'bruno');
+    const started = await createApp();
+    app = started.app;
+    ana = await signInAs(app, started.central, newPerson('Ana'));
+    bruno = await signInAs(app, started.central, newPerson('Bruno'));
   });
 
   afterAll(async () => {
-    for (const { session, id } of created) {
-      await as(session, 'delete', `/${id}`);
-    }
+    await removePeople(app, ana.person, bruno.person);
     await app.close();
   });
 

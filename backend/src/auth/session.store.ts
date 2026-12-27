@@ -6,13 +6,21 @@ import {
 } from '@nestjs/authentication';
 import { DataSource, LessThan, LessThanOrEqual } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity.js';
+import { centralLogin } from './central-login.js';
 import { SessionEntity } from './session.entity.js';
 
-/** A linha do banco no formato do pacote: campos nulos viram ausentes. */
+/**
+ * A linha do banco no formato do pacote: campos nulos viram ausentes, e o login
+ * da Central fica de fora (os tokens não circulam pela aplicação).
+ */
 function toRecord(row: SessionEntity): SessionRecord {
-  const { mfa, metadata, ...rest } = row;
+  const { id, userId, createdAt, expiresAt, lastActiveAt, mfa, metadata } = row;
   return {
-    ...rest,
+    id,
+    userId,
+    createdAt,
+    expiresAt,
+    lastActiveAt,
     ...(mfa ? { mfa } : {}),
     ...(metadata ? { metadata } : {}),
   };
@@ -22,7 +30,7 @@ function toRecord(row: SessionEntity): SessionRecord {
  * Guarda as sessões de login no PostgreSQL (tabela `sessions`), para que
  * sobrevivam a um restart da API e possam ser encerradas no servidor.
  * Segue o contrato `SessionStore` do `@nestjs/authentication`, conferido pelo
- * `test/session.store.e2e-spec.ts`.
+ * `test/stores.e2e-spec.ts`.
  */
 @Injectable()
 export class TypeOrmSessionStore implements SessionStore {
@@ -43,6 +51,7 @@ export class TypeOrmSessionStore implements SessionStore {
   }
 
   async createSession(record: SessionRecord): Promise<void> {
+    const login = centralLogin.get();
     const row: SessionEntity = {
       id: record.id,
       userId: record.userId,
@@ -51,6 +60,10 @@ export class TypeOrmSessionStore implements SessionStore {
       lastActiveAt: record.lastActiveAt,
       mfa: record.mfa ?? null,
       metadata: record.metadata ?? null,
+      centralSid: login?.sid ?? null,
+      idToken: login?.idToken ?? null,
+      refreshToken: login?.refreshToken ?? null,
+      checkedAt: login ? record.createdAt : null,
     };
     // O tipo de `insert()` não entende `Record<string, unknown>` numa coluna
     // jsonb; a linha acima já está conferida contra a entidade.
