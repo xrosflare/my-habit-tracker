@@ -61,3 +61,7 @@ Nada pendente.
   mensagem ao lado dele por 8 s, ou até ser fechado. Vale mostrar o aviso embaixo
   quando houver uma janela aberta. Em `Toaster.module.css`. *Origem:* limite do nome
   (2026-12-26).
+- [ ] **Rede local num aparelho de verdade** (frontend, infra). O acesso pelo IP foi
+  testado neste computador, no Chrome, no Firefox e no WebKit do Playwright. Falta
+  instalar o certificado num iPhone e num Android e percorrer o app.
+  *Origem:* acesso pela rede local (2026-12-27).

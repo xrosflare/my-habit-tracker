@@ -109,7 +109,7 @@ mesmo checklist em todo push e em todo PR para `develop` e `main`:
 | Backend (lint, unitários, build) | `npm run lint`, `npm test` e `npm run build` no `backend/` |
 | Frontend (lint, testes, build) | o mesmo no `frontend/` |
 | Backend e2e | `npm run test:e2e` contra o PostgreSQL do `database/` |
-| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a entrada do modo DEV fechada, a página que explica a Central fora do ar, o aviso de saída falso recusado e a proteção contra CSRF |
+| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a entrada do modo DEV fechada, a página que explica a Central fora do ar, o aviso de saída falso recusado e a proteção contra CSRF; depois, com `LAN_HOST`, o https no IP da máquina: certificado, redirecionamento e só o site à vista |
 
 - Um PR só está pronto com os quatro jobs verdes. Se o CI falhar, corrija na
   mesma branch e registre a lição em `aprendizado/`.

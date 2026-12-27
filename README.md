@@ -47,6 +47,47 @@ npm run dev:frontend                   # em outro terminal: http://localhost:518
 No Safari, a entrada não funciona em `http://localhost`: ele só guarda o cookie da
 sessão com HTTPS. No computador, use Chrome, Edge ou Firefox.
 
+### Abrir em outro aparelho (rede local)
+
+Para usar o Hábitos no celular ou em outro computador da mesma rede, com tudo em
+containers (opção 1):
+
+1. Descubra o IP deste computador (no Windows, `ipconfig`, "Endereço IPv4"), ponha em
+   `LAN_HOST` no `.env` e rode `docker compose up -d`.
+2. No outro aparelho, abra `http://<IP>:8090/certificado.crt` e instale o
+   certificado. É uma vez por aparelho, e vale para todos os apps desta máquina:
+   - **iPhone e iPad** (pelo Safari): Ajustes → Perfil Baixado → Instalar, em até 8
+     minutos; depois Ajustes → Geral → Sobre → Certificados Confiáveis → ligue "Apps
+     locais".
+   - **Android:** Configurações → Segurança → Criptografia e credenciais → Instalar um
+     certificado → Certificado de CA. O caminho muda um pouco entre as marcas.
+   - **Windows:** abra o arquivo → Instalar Certificado → Usuário Atual → "Autoridades
+     de Certificação Raiz Confiáveis".
+3. Abra `https://<IP>:8453`. O endereço `http://<IP>:8090` leva a ele.
+
+Sem instalar o certificado, o navegador mostra um aviso e deixa continuar; o iPhone,
+porém, pode não tocar áudio e vídeo assim. O https é necessário: fora do `localhost`, o
+navegador só guarda a sessão nele.
+
+- **O IP mudou?** Troque o `LAN_HOST` e rode `docker compose up -d`. O certificado
+  instalado continua valendo. Para o IP não mudar, reserve-o no roteador.
+- **Quem alcança:** só a rede local, e só o site. O banco e a API direta atendem apenas
+  neste computador. Em `DEV` a entrada não tem senha: quem
+  estiver na rede também entra.
+- **O certificado** só vale para `localhost` e endereços de rede doméstica: não serve
+  para se passar por um site da internet. Fica em `~/.local-https`; não compartilhe a
+  subpasta `private`. Se ela for apagada, nasce outro, e os aparelhos precisam instalar
+  de novo.
+- O Vite (porta 5183) continua só neste computador.
+
+Em `PROD`, a Central também precisa estar aberta à rede, e cada app passa a ter um
+endereço só, o do IP, inclusive neste computador:
+
+- no `.env` da Central: `LAN_HOST` e `OIDC_ISSUER=https://<IP>:8443`;
+- no `.env` daqui: `APP_URL=https://<IP>:8453` e `CENTRAL_ISSUER=https://<IP>:8443`;
+- na Central, em Administração → Sistemas → Editar: troque `http://localhost:8090` por
+  `https://<IP>:8453` na URL e nos três endereços do login único.
+
 ## Modo DEV e modo PROD
 
 A variável `APP_ENV` diz quem valida os usuários:
@@ -66,7 +107,7 @@ de um modo não vale no outro. No modo DEV, o cabeçalho mostra "Modo DEV" com u
 luz âmbar.
 
 Para o modo DEV nunca abrir um servidor de verdade, a API não sobe com ele quando
-`NODE_ENV=production` ou quando `APP_URL` não é o localhost.
+`NODE_ENV=production` ou quando `APP_URL` não é o localhost nem um endereço da rede local.
 
 ### Modo PROD: login pela Central
 
