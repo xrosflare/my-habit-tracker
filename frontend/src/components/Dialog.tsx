@@ -33,7 +33,13 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         <h2 id={titleId} className={styles.title}>
           {title}
         </h2>
-        <button type="button" className={styles.close} onClick={close} aria-label="Fechar">
+        <button
+          type="button"
+          className={styles.close}
+          title="Fechar esta janela (Esc)"
+          aria-label="Fechar"
+          onClick={close}
+        >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" />
           </svg>

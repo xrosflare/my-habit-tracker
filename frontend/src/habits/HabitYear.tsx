@@ -20,7 +20,13 @@ export function HabitYear({ habit, year, summary }: HabitYearProps) {
   return (
     <article className={styles.habit} aria-labelledby={nameId}>
       <div className={styles.about}>
-        <Stamp name={habit.name} color={habit.color} icon={habit.icon} size="lg" />
+        <Stamp
+          name={habit.name}
+          color={habit.color}
+          icon={habit.icon}
+          size="lg"
+          title={`Carimbo de “${habit.name}” no calendário`}
+        />
         <div className={styles.text}>
           <h2 id={nameId} className={styles.name}>
             {habit.name}

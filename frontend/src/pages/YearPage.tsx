@@ -52,6 +52,11 @@ export function YearPage() {
     return summary ? [{ habit, summary }] : []
   })
 
+  const isFirst = year <= firstYear(loaded, currentYear)
+  let previousHint = `Ver o ano de ${addYears(year, -1)}`
+  if (isFirst) previousHint = `Nenhum hábito começou antes de ${year}`
+  if (!Array.isArray(habits)) previousHint = 'Os hábitos ainda não carregaram'
+
   return (
     <main className={styles.page}>
       <Sheet
@@ -60,18 +65,24 @@ export function YearPage() {
         title={year}
         nav={
           <>
-            <Link to="/" className={sheet.text}>
+            <Link to="/" className={sheet.text} title="Abrir o calendário para marcar os dias">
               Voltar ao mês
             </Link>
             <SheetArrow
               direction="left"
               label="Ano anterior"
-              disabled={year <= firstYear(loaded, currentYear)}
+              title={previousHint}
+              disabled={isFirst}
               onClick={() => goTo(addYears(year, -1))}
             />
             <SheetArrow
               direction="right"
               label="Próximo ano"
+              title={
+                year === currentYear
+                  ? 'Este é o ano atual: o próximo ainda não chegou'
+                  : `Ver o ano de ${addYears(year, 1)}`
+              }
               disabled={year === currentYear}
               onClick={() => goTo(addYears(year, 1))}
             />
@@ -83,7 +94,12 @@ export function YearPage() {
         {habits === 'error' && (
           <div className={styles.error} role="alert">
             <p>Não foi possível carregar a visão do ano.</p>
-            <button type="button" className="button button-outline" onClick={retry}>
+            <button
+              type="button"
+              className="button button-outline"
+              title="Carregar de novo a visão do ano"
+              onClick={retry}
+            >
               Tentar de novo
             </button>
           </div>

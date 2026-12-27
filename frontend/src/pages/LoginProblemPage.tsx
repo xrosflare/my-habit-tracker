@@ -20,10 +20,14 @@ export function LoginProblemPage() {
   return (
     <DayLeaf title="Não deu para entrar" lamp="danger">
       <p role="alert">{reason}</p>
-      <a className="button button-primary" href={loginUrl()}>
+      <a className="button button-primary" title="Abrir o login outra vez" href={loginUrl()}>
         Tentar de novo
       </a>
-      <a className="button button-outline" href={CENTRAL_URL}>
+      <a
+        className="button button-outline"
+        title="Abrir o portal da Central, com os seus sistemas"
+        href={CENTRAL_URL}
+      >
         Voltar para a Central
       </a>
     </DayLeaf>

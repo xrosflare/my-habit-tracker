@@ -44,6 +44,24 @@ afterEach(() => {
 })
 
 describe('ToastProvider', () => {
+  it.each([
+    ['success', 'Luz verde: deu certo'],
+    ['warning', 'Luz âmbar: atenção'],
+    ['error', 'Luz vermelha: algo deu errado'],
+  ] as const)('a dica da lâmpada de "%s" diz o que a cor indica', (kind, hint) => {
+    const toast = setup()
+
+    act(() => {
+      toast[kind]('Aviso.')
+    })
+
+    expect(within(region()).getByTitle(hint)).toBeInTheDocument()
+    expect(within(region()).getByRole('button', { name: 'Fechar aviso' })).toHaveAttribute(
+      'title',
+      'Tirar este aviso da tela',
+    )
+  })
+
   it('mostra o aviso de sucesso (verde) e o anuncia sem interromper o leitor de tela', () => {
     const toast = setup()
 
@@ -237,6 +255,7 @@ describe('ToastProvider', () => {
     })
     const item = within(region()).getByRole('listitem')
     expect(item).toHaveAttribute('data-kind', 'loading')
+    expect(within(item).getByTitle('Luz âmbar: em andamento')).toBeInTheDocument()
     expect(item).toHaveTextContent('Salvando alterações…')
     expect(politeRegion()).toHaveTextContent('Salvando alterações…')
 

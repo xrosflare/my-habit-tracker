@@ -15,6 +15,7 @@ export function ThemeToggle() {
       role="switch"
       aria-checked={dark}
       className={styles.toggle}
+      title={dark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
     >
       <span className={styles.label}>Modo escuro</span>

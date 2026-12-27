@@ -23,12 +23,16 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
     if (!(await leave())) setLeaving(false)
   }
 
+  let leaveHint = 'Encerrar a sessão aqui, na Central e nos outros sistemas'
+  if (user.dev) leaveHint = 'Encerrar a sessão e escolher outro usuário'
+  if (leaving) leaveHint = 'Espere: a sessão está sendo encerrada'
+
   return (
     <>
       <header ref={setHeader} className={styles.header}>
         <div className={styles.brand}>
           <p className={styles.wordmark}>Hábitos</p>
-          <NavLink to="/ano" className={styles.action}>
+          <NavLink to="/ano" className={styles.action} title="Ver quantas vezes cada hábito foi feito no ano">
             Visão do ano
           </NavLink>
         </div>
@@ -36,18 +40,33 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
           <ThemeToggle />
           <span className={styles.userName}>{user.name}</span>
           {user.dev ? (
-            <span className={styles.dev}>Modo DEV</span>
+            <span className={styles.dev} title="Usuários de teste: a entrada não passa pela Central">
+              Modo DEV
+            </span>
           ) : (
-            <a href={CENTRAL_URL} className={styles.action}>
+            <a href={CENTRAL_URL} className={styles.action} title="Abrir o portal da Central, com os seus sistemas">
               Voltar para a Central
             </a>
           )}
-          <button type="button" className={styles.action} disabled={leaving} onClick={() => void handleLeave()}>
+          <button
+            type="button"
+            className={styles.action}
+            title={leaveHint}
+            disabled={leaving}
+            onClick={() => void handleLeave()}
+          >
             {leaving ? 'Saindo…' : 'Sair'}
           </button>
         </div>
         {/* A linha âmbar (atenção: esperando a API) corre na base do cabeçalho. */}
-        {busy && <span className={styles.activity} aria-hidden="true" data-testid="atividade-da-api" />}
+        {busy && (
+          <span
+            className={styles.activity}
+            title="Esperando a resposta do servidor"
+            aria-hidden="true"
+            data-testid="atividade-da-api"
+          />
+        )}
       </header>
       {children}
     </>

@@ -38,11 +38,17 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit }: WeekPanelP
                     habit={habit}
                     checked={calendar.isChecked(habit.id, today)}
                     pending={calendar.isPending(habit.id, today)}
+                    when="hoje"
                     onToggle={() => void calendar.toggle(habit, today)}
                   >
                     <Progress count={calendar.weekCount(habit.id, today)} goal={habit.weeklyGoal} />
                   </StampButton>
-                  <button type="button" className={styles.edit} onClick={() => onEdit(habit)}>
+                  <button
+                    type="button"
+                    className={styles.edit}
+                    title={`Mudar ou excluir “${habit.name}”`}
+                    onClick={() => onEdit(habit)}
+                  >
                     Editar <span className="visually-hidden">{habit.name}</span>
                   </button>
                 </div>
@@ -52,7 +58,12 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit }: WeekPanelP
         </>
       )}
 
-      <button type="button" className="button button-primary" onClick={onNew}>
+      <button
+        type="button"
+        className="button button-primary"
+        title="Cadastrar um hábito e a meta dele por semana"
+        onClick={onNew}
+      >
         Novo hábito
       </button>
     </section>

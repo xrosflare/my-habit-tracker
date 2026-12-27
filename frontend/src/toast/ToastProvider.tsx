@@ -26,6 +26,13 @@ const DEFAULT_DURATION: Record<ToastKind, number> = {
   loading: Number.POSITIVE_INFINITY,
 }
 
+const LAMP_HINTS: Record<ToastKind, string> = {
+  success: 'Luz verde: deu certo',
+  warning: 'Luz âmbar: atenção',
+  error: 'Luz vermelha: algo deu errado',
+  loading: 'Luz âmbar: em andamento',
+}
+
 /** Mais que isso empilha demais: o aviso mais antigo sai. */
 export const MAX_TOASTS = 3
 
@@ -190,12 +197,24 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
       }}
     >
       {/* key nova a cada mudança: a lâmpada pisca de novo ao trocar de cor. */}
-      <span key={toast.version} className={styles.lamp} data-changed={toast.version > 1 || undefined} aria-hidden="true" />
+      <span
+        key={toast.version}
+        className={styles.lamp}
+        data-changed={toast.version > 1 || undefined}
+        title={LAMP_HINTS[toast.kind]}
+        aria-hidden="true"
+      />
       <div className={styles.text}>
         <p className={styles.message}>{toast.message}</p>
         {toast.description && <p className={styles.description}>{toast.description}</p>}
       </div>
-      <button type="button" className={styles.close} aria-label="Fechar aviso" onClick={() => onDismiss(toast.id)}>
+      <button
+        type="button"
+        className={styles.close}
+        title="Tirar este aviso da tela"
+        aria-label="Fechar aviso"
+        onClick={() => onDismiss(toast.id)}
+      >
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
         </svg>

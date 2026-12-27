@@ -12,6 +12,8 @@ interface StampProps {
   /** Feito no dia: o traço verde no canto. */
   done?: boolean
   size?: 'sm' | 'lg'
+  /** Dica; sem ela, vale a do botão em volta. */
+  title?: string
 }
 
 /**
@@ -19,7 +21,7 @@ interface StampProps {
  * a inicial, para que dois hábitos não dependam só da cor. É decorativo: quem
  * usa escreve o nome.
  */
-export function Stamp({ name, color, icon, filled = true, done = false, size = 'sm' }: StampProps) {
+export function Stamp({ name, color, icon, filled = true, done = false, size = 'sm', title }: StampProps) {
   const Art = icon && HABIT_ICON_ART[icon].Art
 
   return (
@@ -29,6 +31,7 @@ export function Stamp({ name, color, icon, filled = true, done = false, size = '
       data-icon={icon ?? undefined}
       data-size={size}
       data-filled={filled}
+      title={title}
       aria-hidden="true"
     >
       {Art ? <Art className={styles.art} strokeWidth={2.25} /> : initialOf(name)}
