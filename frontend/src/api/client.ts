@@ -102,6 +102,13 @@ export const authApi = {
   me: () => request<User>('/auth/me'),
 }
 
+/** Só existe com a API em `APP_ENV=DEV`; em PROD as duas respondem 404. */
+export const devApi = {
+  users: () => request<User[]>('/auth/dev/users'),
+  /** Entra como um usuário fictício: a sessão vem no cookie. */
+  login: (userId: string) => request<void>('/auth/dev/login', { method: 'POST', json: { userId } }),
+}
+
 const habitPath = (id: string) => `/habits/${encodeURIComponent(id)}`
 const checkPath = (id: string, date: string) => `${habitPath(id)}/checks/${encodeURIComponent(date)}`
 

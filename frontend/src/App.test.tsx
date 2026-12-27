@@ -4,7 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { leaveFor } from './lib/leave'
 import { json } from './test/api'
-import { ANA, BRUNO, CENTRAL_SIGN_OUT, fakeServer, GYM, heldResponse, READING } from './test/habits'
+import {
+  ANA,
+  BRUNO,
+  CENTRAL_SIGN_OUT,
+  DEV_ANA,
+  DEV_BRUNO,
+  fakeServer,
+  GYM,
+  heldResponse,
+  READING,
+} from './test/habits'
 
 // O jsdom não navega: o teste confere para onde o app mandaria o navegador.
 vi.mock('./lib/leave')
@@ -49,7 +59,7 @@ describe('Entrada pela Central', () => {
     fakeServer({ user: null })
     render(<App />)
 
-    expect(await screen.findByText('Abrindo a Central…')).toBeVisible()
+    expect(await screen.findByText('Só um instante…')).toBeVisible()
     expect(leaveFor).toHaveBeenCalledExactlyOnceWith(loginTo('/'))
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Notificações' })).not.toBeInTheDocument()
@@ -145,7 +155,7 @@ describe('Sessão', () => {
     // A troca de mês faz mais de uma leitura, e todas voltam com 401.
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
 
-    expect(await screen.findByText('Abrindo a Central…')).toBeVisible()
+    expect(await screen.findByText('Só um instante…')).toBeVisible()
     expect(leaveFor).toHaveBeenCalledOnce()
     expect(toasts()).toHaveLength(1)
     expect(toasts()[0]).toHaveAttribute('data-kind', 'warning')
@@ -191,7 +201,7 @@ describe('Sessão', () => {
     const server = fakeServer({ habits: [GYM] })
     const user = await openCalendar()
     await user.click(screen.getByRole('button', { name: 'Sair' }))
-    await screen.findByText('Abrindo a Central…')
+    await screen.findByText('Só um instante…')
 
     server.state.user = null
     await act(async () => void window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
@@ -229,6 +239,115 @@ describe('Páginas fora do app', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(text)
     expect(screen.getByRole('link', { name: 'Tentar de novo' })).toHaveAttribute('href', loginTo('/'))
     expect(calls('GET')).toEqual([])
+  })
+})
+
+describe('Modo DEV', () => {
+  const devUsers = [DEV_ANA, DEV_BRUNO]
+
+  /** Abre a tela de escolha, para onde a API leva quem está sem sessão. */
+  async function openChoice(address = '/entrar') {
+    window.history.replaceState(null, '', address)
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Quem vai marcar hoje?' })
+    return user
+  }
+
+  it('escolher um usuário fictício abre o calendário dele, sem passar pela Central', async () => {
+    const { calls } = fakeServer({ user: null, devUsers, habits: [GYM] })
+    const user = await openChoice()
+    expect(screen.getByText(/sem senha e sem a Central/)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Bruno Lima' }))
+
+    expect(await screen.findByRole('heading', { name: 'Esta semana' })).toBeVisible()
+    expect(screen.getByText('Bruno Lima')).toBeVisible()
+    expect(calls('POST')).toEqual([{ path: '/api/auth/dev/login', body: { userId: DEV_BRUNO.id } }])
+    expect(window.location.pathname).toBe('/')
+    expect(leaveFor).not.toHaveBeenCalled()
+  })
+
+  it('o cabeçalho avisa que é o modo DEV, no lugar do atalho da Central', async () => {
+    fakeServer({ user: DEV_ANA, devUsers })
+    await openCalendar()
+
+    expect(screen.getByText('Modo DEV')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Voltar para a Central' })).not.toBeInTheDocument()
+  })
+
+  it('volta à página que a pessoa tinha aberto, sem a marca no endereço', async () => {
+    fakeServer({ user: null, devUsers })
+    const user = await openChoice(`/entrar?voltar=${encodeURIComponent('/ano?ano=2025#entrou')}`)
+
+    await user.click(screen.getByRole('button', { name: 'Ana Souza' }))
+
+    expect(await screen.findByRole('heading', { name: '2025' })).toBeVisible()
+    await waitFor(() => expect(window.location.hash).toBe(''))
+    expect(window.location.pathname + window.location.search).toBe('/ano?ano=2025')
+  })
+
+  it.each(['https://malicioso.exemplo.com', '//malicioso.exemplo.com', '/\\malicioso.exemplo.com', '/\t/malicioso', ''])(
+    'não sai do site por causa de "?voltar=%s"',
+    async (back) => {
+      fakeServer({ user: null, devUsers })
+      const user = await openChoice(`/entrar?voltar=${encodeURIComponent(back)}`)
+
+      await user.click(screen.getByRole('button', { name: 'Ana Souza' }))
+
+      expect(await screen.findByRole('heading', { name: 'Esta semana' })).toBeVisible()
+      expect(window.location.pathname).toBe('/')
+    },
+  )
+
+  it('enquanto entra, os botões ficam bloqueados; se falhar, avisa em vermelho', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ user: null, devUsers, answers: { 'POST /api/auth/dev/login': answer } })
+    const user = await openChoice()
+
+    await user.click(screen.getByRole('button', { name: 'Ana Souza' }))
+    expect(screen.getByRole('button', { name: 'Entrando…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Bruno Lima' })).toBeDisabled()
+    await act(async () => release(json(500, { message: 'O banco não respondeu.' })))
+
+    expect(await screen.findByRole('button', { name: 'Ana Souza' })).toBeEnabled()
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(toasts()[0]).toHaveTextContent('Não foi possível entrar.')
+    expect(toasts()[0]).toHaveTextContent('O banco não respondeu.')
+  })
+
+  it('"Sair" volta à escolha', async () => {
+    fakeServer({ user: DEV_ANA, devUsers })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith('/entrar'))
+  })
+
+  it('se a lista não carregar, explica e deixa tentar de novo', async () => {
+    window.history.replaceState(null, '', '/entrar')
+    const server = fakeServer({
+      user: null,
+      devUsers,
+      answers: { 'GET /api/auth/dev/users': () => json(500, { message: 'Erro' }) },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Confira se a API está rodando')
+
+    server.state.answers = {}
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByRole('button', { name: 'Ana Souza' })).toBeEnabled()
+  })
+
+  it('em PROD a tela não existe: leva ao app, que vai para a Central', async () => {
+    window.history.replaceState(null, '', '/entrar')
+    fakeServer({ user: null })
+    render(<App />)
+
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith(loginTo('/')))
+    expect(screen.queryByRole('heading', { name: 'Quem vai marcar hoje?' })).not.toBeInTheDocument()
   })
 })
 

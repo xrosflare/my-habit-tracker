@@ -6,8 +6,8 @@ import { ThemeToggle } from './ThemeToggle'
 
 interface DayLeafProps {
   title: string
-  /** Luz de status antes do título: verde deu certo, vermelho deu errado. */
-  lamp: 'ok' | 'danger'
+  /** Luz de status antes do título: verde deu certo, âmbar pede atenção, vermelho deu errado. */
+  lamp: 'ok' | 'attention' | 'danger'
   /** O que aconteceu e o que fazer agora. */
   children: ReactNode
 }

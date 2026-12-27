@@ -1,8 +1,10 @@
-/** Quem está na sessão, com os dados que vieram da Central. */
+/** Quem está na sessão, com os dados que vieram da Central (ou da lista do modo DEV). */
 export interface User {
   id: string
   name: string
   username: string | null
+  /** Usuário fictício: a API está com `APP_ENV=DEV`, sem a Central. */
+  dev: boolean
 }
 
 /** As mesmas de HABIT_COLORS, no backend. O tom de cada uma está em index.css. */

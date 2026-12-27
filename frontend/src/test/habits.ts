@@ -2,8 +2,8 @@ import { vi } from 'vitest'
 import type { Habit, HabitCheck, HabitHistory, HabitInput, User } from '../api/types'
 import { json } from './api'
 
-export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana' }
-export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno' }
+export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana', dev: false }
+export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno', dev: false }
 
 export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell' }
 export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal', icon: null }
@@ -11,11 +11,17 @@ export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5,
 /** Para onde a API manda o navegador depois de sair. */
 export const CENTRAL_SIGN_OUT = 'http://localhost:8080/oidc/logout?id_token_hint=abc'
 
+/** Os usuários fictícios do modo DEV. */
+export const DEV_ANA: User = { ...ANA, dev: true }
+export const DEV_BRUNO: User = { ...BRUNO, dev: true }
+
 type Answer = () => Response | Promise<Response>
 
 interface FakeServer {
   /** Quem está na sessão; `null` leva à Central. */
   user?: User | null
+  /** API com `APP_ENV=DEV`: entra-se escolhendo um destes. Sem isso, é PROD. */
+  devUsers?: User[]
   habits?: Habit[]
   /** Dias já marcados, por hábito. */
   checks?: Record<string, string[]>
@@ -30,7 +36,14 @@ interface FakeServer {
  * gravar muda o que a leitura seguinte devolve. `answers` troca uma rota (para
  * simular erro ou lentidão) e pode mudar durante o teste.
  */
-export function fakeServer({ user = ANA, habits = [], checks = {}, createdAt = {}, answers = {} }: FakeServer = {}) {
+export function fakeServer({
+  user = ANA,
+  devUsers,
+  habits = [],
+  checks = {},
+  createdAt = {},
+  answers = {},
+}: FakeServer = {}) {
   const state = {
     user,
     habits: [...habits],
@@ -45,7 +58,13 @@ export function fakeServer({ user = ANA, habits = [], checks = {}, createdAt = {
 
     if (route === 'POST /api/auth/logout') {
       state.user = null
-      return json(200, { redirectTo: CENTRAL_SIGN_OUT })
+      return json(200, { redirectTo: devUsers ? '/entrar' : CENTRAL_SIGN_OUT })
+    }
+    if (url.pathname.startsWith('/api/auth/dev/')) {
+      if (!devUsers) return json(404, { message: `Cannot ${route}` })
+      if (method === 'GET') return json(200, devUsers)
+      state.user = devUsers.find((item) => item.id === (body as { userId: string }).userId)!
+      return noContent()
     }
     if (!state.user) return json(401, { message: 'Unauthorized' })
     if (route === 'GET /api/auth/me') return json(200, state.user)

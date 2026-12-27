@@ -4,7 +4,7 @@ import type { ToastContent } from './context'
 /**
  * Aviso vermelho de uma ação que falhou: o que não deu certo e, abaixo, o
  * motivo que a API mandou. Num 401 não há aviso vermelho: a sessão acabou, e
- * o aviso âmbar já diz que a Central vai abrir.
+ * o aviso âmbar já diz que o login vai abrir.
  */
 export function failure(message: string) {
   return (error: unknown): ToastContent | null => {
