@@ -49,13 +49,17 @@ globais (`describe`, `vi`) não precisam de import; no frontend, importe de
 - `createApp()` (`test/app.ts`) devolve `{ app, central }`; `signInAs(app, central,
   newPerson())` faz o login inteiro e devolve o cookie. Apague quem criou com
   `removePeople`.
-- Mexeu no login? Teste também o que **não** pode entrar: `state` errado, token
+- Os e2e rodam com `APP_ENV=PROD`, seja qual for o seu `.env`. Só o
+  `dev.e2e-spec.ts` liga o modo DEV, antes de carregar o `AppModule`, e usa
+  `startApp` com um `fetch` espião: ali a Central nunca pode ser chamada.
+- Mexeu no login? Teste os dois modos, e que a sessão de um não vale no outro.
+  Teste também o que **não** pode entrar: `state` errado, token
   com assinatura, `iss` ou `aud` errados, aviso de saída com `nonce`.
 
 ### Apoio do frontend
 
 - `fakeServer` (`src/test/habits.ts`) troca o `fetch` por um servidor em memória
-  com as rotas da API. `answers` troca uma resposta (erro) e `heldResponse()`
+  com as rotas da API, em PROD; com `devUsers`, em DEV. `answers` troca uma resposta (erro) e `heldResponse()`
   segura uma até o teste soltar (lentidão).
 - O jsdom não navega: troque `./lib/leave` com `vi.mock` e confira para onde o
   `leaveFor` mandaria o navegador.
@@ -102,7 +106,7 @@ mesmo checklist em todo push e em todo PR para `develop` e `main`:
 | Backend (lint, unitários, build) | `npm run lint`, `npm test` e `npm run build` no `backend/` |
 | Frontend (lint, testes, build) | o mesmo no `frontend/` |
 | Backend e2e | `npm run test:e2e` contra o PostgreSQL do `database/` |
-| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a página que explica a Central fora do ar, o aviso de saída falso recusado e a proteção contra CSRF |
+| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a entrada do modo DEV fechada, a página que explica a Central fora do ar, o aviso de saída falso recusado e a proteção contra CSRF |
 
 - Um PR só está pronto com os quatro jobs verdes. Se o CI falhar, corrija na
   mesma branch e registre a lição em `aprendizado/`.

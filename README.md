@@ -17,28 +17,15 @@ a mês.
 
 ## Como rodar
 
-Quem faz o login é a [Central App](https://github.com/xrosflare/centralApp): ela
-precisa estar rodando antes (no seu computador, em http://localhost:8080). Ao
-iniciar, a API aplica as migrations sozinha.
-
-### Antes de tudo: cadastrar na Central
-
-Uma vez só, com uma conta de administrador da Central:
-
-1. Em **Administração → Sistemas**, cadastre o Hábitos com a URL
-   `http://localhost:8090`.
-2. Abra **Editar → Ligar login único**. Os endereços já vêm preenchidos; para
-   usar também o Vite (opção 2), acrescente
-   `http://localhost:5183/api/auth/oidc/central/callback` em "Retorno do login" e
-   `http://localhost:5183/saiu` em "Retorno da saída".
-3. A Central mostra `CENTRAL_CLIENT_ID` e `CENTRAL_CLIENT_SECRET` **uma vez**:
-   cole os dois no `.env`.
-4. Em **Administração → Usuários**, libere o Hábitos para quem vai usar.
+O `.env.example` já vem no **modo DEV**: três usuários fictícios para escolher, sem
+senha e sem nenhum outro sistema rodando. Para entrar com contas de verdade, ligue
+o [modo PROD](#modo-prod-login-pela-central). Ao iniciar, a API aplica as
+migrations sozinha.
 
 ### Opção 1: tudo em containers (só precisa do Docker)
 
 ```bash
-cp .env.example .env     # preencha CENTRAL_CLIENT_ID e CENTRAL_CLIENT_SECRET
+cp .env.example .env
 npm run docker:up        # ou: docker compose up -d --build
 ```
 
@@ -50,7 +37,7 @@ sobrevivem a `docker compose down`. Para apagar tudo, inclusive os dados:
 
 ```bash
 npm run setup                          # dependências do backend e do frontend
-cp backend/.env.example backend/.env   # preencha as credenciais da Central
+cp backend/.env.example backend/.env
 npm run db:up                          # só o PostgreSQL (porta 5442)
 
 npm run dev:backend                    # API em http://localhost:3010/api
@@ -60,11 +47,48 @@ npm run dev:frontend                   # em outro terminal: http://localhost:518
 No Safari, a entrada não funciona em `http://localhost`: ele só guarda o cookie da
 sessão com HTTPS. No computador, use Chrome, Edge ou Firefox.
 
+## Modo DEV e modo PROD
+
+A variável `APP_ENV` diz quem valida os usuários:
+
+| `APP_ENV` | Quem entra | Central App |
+| --------- | ---------- | ----------- |
+| `DEV` | quem escolher um dos três usuários fictícios, sem senha | não é usada |
+| `PROD` (padrão) | quem tem conta e acesso liberado na Central | precisa estar rodando |
+
+Para trocar, mude o valor e reinicie só a API:
+
+- **Docker** (`.env` da raiz): `docker compose up -d`.
+- **Local** (`backend/.env`): pare e rode de novo `npm run dev:backend`.
+
+Os dados não se misturam: cada usuário fictício tem os próprios hábitos, e a sessão
+de um modo não vale no outro. No modo DEV, o cabeçalho mostra "Modo DEV" com uma
+luz âmbar.
+
+Para o modo DEV nunca abrir um servidor de verdade, a API não sobe com ele quando
+`NODE_ENV=production` ou quando `APP_URL` não é o localhost.
+
+### Modo PROD: login pela Central
+
+Quem faz o login é a [Central App](https://github.com/xrosflare/centralApp): ela
+precisa estar rodando antes (no seu computador, em http://localhost:8080). Uma vez
+só, com uma conta de administrador dela:
+
+1. Em **Administração → Sistemas**, cadastre o Hábitos com a URL
+   `http://localhost:8090`.
+2. Abra **Editar → Ligar login único**. Os endereços já vêm preenchidos; para
+   usar também o Vite (opção 2), acrescente
+   `http://localhost:5183/api/auth/oidc/central/callback` em "Retorno do login" e
+   `http://localhost:5183/saiu` em "Retorno da saída".
+3. A Central mostra `CENTRAL_CLIENT_ID` e `CENTRAL_CLIENT_SECRET` **uma vez**:
+   cole os dois no `.env`, com `APP_ENV=PROD`, e reinicie a API.
+4. Em **Administração → Usuários**, libere o Hábitos para quem vai usar.
+
 Pelo Vite, sair na Central não derruba a sessão na hora: o aviso dela vai para um
 endereço só, o da porta 8090. A sessão cai na conferência seguinte, em até 5
 minutos.
 
-## Entrada: pela Central
+#### Como a entrada funciona
 
 O app não tem cadastro, login nem senha. Sem sessão, ele leva à Central; quem já
 entrou nela passa direto, sem digitar nada. Só entra quem tem conta ativa e o
@@ -108,8 +132,8 @@ arquivos `.env` nunca vão para o git.
 | `frontend/.env.example` | Normalmente não precisa                              |
 
 A API valida as variáveis ao iniciar e não sobe se faltar alguma obrigatória:
-`APP_URL`, `CENTRAL_ISSUER`, `CENTRAL_CLIENT_ID`, `CENTRAL_CLIENT_SECRET`,
-`DB_USER`, `DB_PASSWORD` e `DB_NAME`.
+`APP_URL`, `DB_USER`, `DB_PASSWORD` e `DB_NAME`; em PROD, também `CENTRAL_ISSUER`,
+`CENTRAL_CLIENT_ID` e `CENTRAL_CLIENT_SECRET`.
 
 ## API
 
@@ -125,7 +149,9 @@ outra responde 404. Com a Central fora do ar, a conferência da sessão responde
 | POST   | `/auth/backchannel-logout` | público | Aviso de saída da Central; só vale assinado por ela  |
 | POST   | `/auth/logout`             | público | Encerra a sessão e devolve a saída da Central (`redirectTo`) |
 | GET    | `/auth/central`            | público | Leva ao portal da Central                            |
-| GET    | `/auth/me`                 | sessão  | Usuário da sessão                                    |
+| GET    | `/auth/me`                 | sessão  | Usuário da sessão (`dev: true` se for fictício)      |
+| GET    | `/auth/dev/users`          | público | Usuários fictícios. Só existe em DEV                 |
+| POST   | `/auth/dev/login`          | público | Entra como um deles (`userId`). Só existe em DEV     |
 | GET    | `/habits`                  | sessão  | Hábitos do usuário                                   |
 | POST   | `/habits`                  | sessão  | Cria (`name`, `weeklyGoal` de 1 a 7, `color` e, opcional, `icon`) |
 | PATCH  | `/habits/:id`              | sessão  | Altera qualquer um dos campos (`icon: null` tira a imagem) |

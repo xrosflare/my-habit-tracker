@@ -24,8 +24,27 @@ npm run db:up                 # só o PostgreSQL (porta 5442)
 npm run dev:backend           # API em http://localhost:3010/api
 npm run dev:frontend          # site em http://localhost:5183 (proxy de /api)
 npm run docker:up             # tudo em containers -> http://localhost:8090
+docker compose up -d          # aplica uma troca de APP_ENV no .env, sem reconstruir
 npm run lint && npm test && npm run test:e2e && npm run build   # antes de dar como pronto
 ```
+
+## Modo DEV e modo PROD (`APP_ENV`)
+
+`APP_ENV` diz quem valida os usuários. Fica no `.env` da raiz (Docker) e no
+`backend/.env` (`npm run dev:backend`); o frontend não tem a variável, a API é que
+responde diferente.
+
+- **`DEV`**: ninguém valida. A tela `/entrar` mostra três usuários fictícios
+  (`backend/src/auth/dev/`), e a Central não é consultada nem precisa estar no ar.
+- **`PROD`** (também quando falta): só a Central valida.
+- Vai modificar o app? Ponha `APP_ENV=DEV` nos dois `.env` e trabalhe sem a Central.
+  Mexeu em login, sessão ou saída? Confira também em `PROD`, com a Central no ar.
+  No resumo, diga em que modo os `.env` ficaram.
+- Três travas que não podem cair: sem a variável vale `PROD`; `DEV` não sobe com
+  `NODE_ENV=production` nem com `APP_URL` fora do localhost; a sessão de um modo não
+  vale no outro (`SessionAuth`).
+- Em `PROD` as rotas `/auth/dev/*` não existem (`DevLoginModule` nem é carregado).
+  O que for só de desenvolvimento entra nesse módulo.
 
 ## Relação com a Central App
 
@@ -33,9 +52,8 @@ Este app é um sistema **integrado** da Central App: não tem login próprio, e 
 diz quem é o usuário, e se pode entrar, é ela. O contrato é o `INTEGRACAO.md` da
 Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
-- Não crie login, cadastro nem senha aqui, nem um atalho para entrar sem a
-  Central em desenvolvimento. Os testes têm a Central falsa deles
-  (`backend/test/central.ts`).
+- Não crie login, cadastro nem senha aqui. O único jeito de entrar sem a Central é o
+  `APP_ENV=DEV`. Os testes têm a Central falsa deles (`backend/test/central.ts`).
 - O id do usuário é o `sub` da Central. Nome e `username` vêm dela a cada login:
   não os edite aqui nem use o `username` para identificar alguém.
 - A sessão fica no servidor (`TypeOrmSessionStore`, cookie `__Host-habits_sid`),
@@ -80,7 +98,7 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
   gravação (`writes`): não grave por fora dele.
 - Sem sessão, ou com qualquer 401, o `AuthProvider` leva à Central
   (`src/auth/central.ts`), que tem a trava contra ida e volta sem fim. As páginas
-  `/saiu` e `/nao-entrou` são públicas e ficam fora dele. Para sair do React, use
+  `/saiu`, `/nao-entrou` e `/entrar` (modo DEV) são públicas e ficam fora dele. Para sair do React, use
   `leaveFor` (`src/lib/leave.ts`), que os testes trocam por um espião.
 - Identidade: folhinha de parede. Folha branca, faixa azul de caneta, números na
   Sofia Sans Extra Condensed (`--font-display`), hoje circulado à caneta, hábito

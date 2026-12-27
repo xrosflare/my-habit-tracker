@@ -47,3 +47,7 @@ Nada pendente.
   precisa estar no endereço do site (`APP_URL`), então a variável só serve vazia.
   Tirar do `client.ts`, do `Dockerfile`, do `docker-compose.yml` e dos
   `.env.example`. *Origem:* login pela Central (2026-12-26).
+- [ ] **`APP_ENV` no contrato da Central** (documentação, no repositório da
+  Central). O `INTEGRACAO.md` lista as variáveis de cada aplicação integrada e diz
+  que os dados da Central são obrigatórios; falta dizer que só com `APP_ENV=PROD`.
+  *Origem:* modo DEV (2026-12-26).
