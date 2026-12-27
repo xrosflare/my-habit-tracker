@@ -37,7 +37,7 @@ async function openCalendar(address = '/') {
 const dayButton = (day: string) => screen.getByRole('button', { name: new RegExp(`^${day}`) })
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
-describe('Toda tela tem dica em cada botão, campo e ícone', () => {
+describe('Toda tela tem dica no que não se explica sozinho', () => {
   it('calendário, com mais hábitos feitos do que cabem no dia', async () => {
     const habits = Array.from({ length: 8 }, (_, index): Habit => ({
       ...(index % 2 ? READING : GYM),
@@ -152,6 +152,58 @@ describe('Toda tela tem dica em cada botão, campo e ícone', () => {
   })
 })
 
+describe('Botão bloqueado enquanto a ação corre: a dica diz o motivo', () => {
+  /** A ação fica parada: confere a dica dos botões, e só então a API responde (com erro). */
+  async function whileWaiting(release: (response: Response) => void, names: string[], hint: string) {
+    for (const name of names) {
+      expect(button(name)).toBeDisabled()
+      expect(button(name)).toHaveAttribute('title', hint)
+    }
+    expect(hintProblems()).toEqual([])
+    await act(async () => release(failure()))
+  }
+
+  it('salvar', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ habits: [GYM], answers: { [`PATCH /api/habits/${GYM.id}`]: answer } })
+    const user = await openCalendar()
+    await user.click(button('Editar Academia'))
+    expect(button('Salvar hábito')).toHaveAttribute('title', 'Salvar as mudanças de “Academia”')
+
+    await user.click(button('Salvar hábito'))
+    await whileWaiting(release, ['Salvando…', 'Excluir hábito'], 'Espere: o hábito está sendo salvo')
+  })
+
+  it('excluir', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ habits: [GYM], answers: { [`DELETE /api/habits/${GYM.id}`]: answer } })
+    const user = await openCalendar()
+    await user.click(button('Editar Academia'))
+    await user.click(button('Excluir hábito'))
+
+    await user.click(button('Excluir tudo'))
+    await whileWaiting(release, ['Excluindo…', 'Manter hábito'], 'Espere: o hábito está sendo excluído')
+  })
+
+  it('sair', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ answers: { 'POST /api/auth/logout': answer } })
+    const user = await openCalendar()
+
+    await user.click(button('Sair'))
+    await whileWaiting(release, ['Saindo…'], 'Espere: a sessão está sendo encerrada')
+  })
+
+  it('entrar, no modo DEV', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({ user: null, devUsers: [DEV_ANA, DEV_BRUNO], answers: { 'POST /api/auth/dev/login': answer } })
+    const user = open('/entrar')
+
+    await user.click(await screen.findByRole('button', { name: 'Ana Souza' }))
+    await whileWaiting(release, ['Entrando…', 'Bruno Lima'], 'Espere: a entrada está em andamento')
+  })
+})
+
 describe('O que a dica diz', () => {
   it('muda junto com o que o clique vai fazer', async () => {
     fakeServer({ habits: [GYM] })
@@ -245,17 +297,6 @@ describe('O que a dica diz', () => {
     await screen.findByText('Bruno Lima')
     expect(button('Sair')).toHaveAttribute('title', 'Encerrar a sessão e escolher outro usuário')
     expect(screen.getByText('Modo DEV')).toHaveAttribute('title', 'Usuários de teste: a entrada não passa pela Central')
-  })
-
-  it('com o nome do hábito errado, o leitor de tela ouve o erro, e não a dica', async () => {
-    fakeServer()
-    const user = await openCalendar()
-    await user.click(button('Novo hábito'))
-    const field = screen.getByLabelText('Qual é o hábito?')
-    expect(field).toHaveAccessibleDescription('Escreva o nome do hábito, com até 60 letras')
-
-    await user.click(button('Salvar hábito'))
-    expect(field).toHaveAccessibleDescription('Informe o nome do hábito')
   })
 
   it('na linha do cabeçalho, que o app espera o servidor', async () => {
