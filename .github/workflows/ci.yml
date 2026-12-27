@@ -96,6 +96,7 @@ jobs:
     timeout-minutes: 20
     env:
       # Sobe como em produção, com credenciais de mentira e nenhuma Central no ar.
+      # O APP_ENV fica de fora de propósito: sem ele tem que valer PROD.
       NODE_ENV: production
       APP_URL: http://localhost:8090
       CENTRAL_ISSUER: http://localhost:8080
@@ -123,6 +124,8 @@ jobs:
           curl --fail --silent --show-error "$site/saiu" | grep -q '<div id="root">'
           # Rota protegida sem sessão: 401.
           test "$(status "$site/api/habits")" = 401
+          # A entrada sem senha do modo DEV não existe.
+          test "$(status "$site/api/auth/dev/users")" = 404
           # Sem a Central ninguém entra: a pessoa vai para a página que explica.
           test "$(target "$site/api/auth/oidc/central/login")" = "302 $site/nao-entrou?motivo=central"
           # O aviso de saída vem de um servidor, sem Origin: passa pelo nginx e pela

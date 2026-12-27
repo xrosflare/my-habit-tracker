@@ -100,6 +100,11 @@
   box-shadow: 0 0 6px var(--ok-glow);
 }
 
+.lamp[data-lamp='attention'] {
+  background: var(--attention);
+  box-shadow: 0 0 6px var(--attention-glow);
+}
+
 .lamp[data-lamp='danger'] {
   background: var(--danger);
 }

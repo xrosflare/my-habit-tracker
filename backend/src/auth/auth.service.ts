@@ -25,17 +25,22 @@ export const SIGNED_OUT_PATH = '/saiu';
 /** Página do site que explica um login que não terminou. */
 export const LOGIN_PROBLEM_PATH = '/nao-entrou';
 
+/** Página do site em que se escolhe um usuário fictício (`APP_ENV=DEV`). */
+export const DEV_LOGIN_PATH = '/entrar';
+
 /** Por que o login não terminou, em `?motivo=`. O site tem um texto para cada um. */
 export type LoginProblem = 'central' | 'recusado' | 'expirou';
 
 /**
- * Entrada e saída pela Central. O fluxo do login (PKCE, `state`, `nonce` e
+ * Entrada e saída pela Central ou, com `APP_ENV=DEV`, pela tela que escolhe um
+ * usuário fictício (a sessão abre no `DevLoginController`). O fluxo do login (PKCE, `state`, `nonce` e
  * conferência do ID token) é do `OidcService`; a sessão no cookie, do
  * `SignInService`.
  */
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  private readonly dev: boolean;
 
   constructor(
     private readonly oidc: OidcService,
@@ -43,10 +48,16 @@ export class AuthService {
     private readonly centralSessions: CentralSessions,
     private readonly central: CentralClient,
     private readonly config: ConfigService<Env, true>,
-  ) {}
+  ) {
+    this.dev = config.get('APP_ENV', { infer: true }) === 'DEV';
+  }
 
   /** Leva à Central. `redirectTo` é a página de volta; só caminhos deste site valem. */
-  startLogin(redirectTo?: string): Promise<{ url: string }> {
+  async startLogin(redirectTo?: string): Promise<{ url: string }> {
+    if (this.dev) {
+      const back = redirectTo && new URLSearchParams({ voltar: redirectTo });
+      return { url: DEV_LOGIN_PATH + (back ? `?${back.toString()}` : '') };
+    }
     return this.orProblem(() => this.oidc.start(CENTRAL, { redirectTo }));
   }
 
@@ -70,7 +81,7 @@ export class AuthService {
       ? await this.central.signOutUrl(idToken, this.appUrl(SIGNED_OUT_PATH))
       : SIGNED_OUT_PATH;
     await this.signIn.signOut();
-    return { redirectTo };
+    return { redirectTo: this.dev ? DEV_LOGIN_PATH : redirectTo };
   }
 
   /** Aviso de saída da Central: a sessão cai aqui na hora. */
@@ -81,6 +92,7 @@ export class AuthService {
   }
 
   centralUrl(): string {
+    if (this.dev) return DEV_LOGIN_PATH;
     return this.config.get('CENTRAL_ISSUER', { infer: true });
   }
 

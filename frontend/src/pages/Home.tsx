@@ -8,7 +8,8 @@ export function Home() {
   const { state, retry } = useAuth()
 
   if (state.status === 'loading') return <p className="page-status">Abrindo…</p>
-  if (state.status === 'leaving') return <p className="page-status">Abrindo a Central…</p>
+  // Para a Central ou, no modo DEV, para a escolha do usuário: quem sabe é a API.
+  if (state.status === 'leaving') return <p className="page-status">Só um instante…</p>
   if (state.status === 'unavailable') {
     return (
       <DayLeaf title="Não deu para abrir" lamp="danger">

@@ -55,6 +55,50 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...required, [name]: '' })).toThrow(message);
   });
 
+  describe('APP_ENV', () => {
+    const dev = { ...database, APP_URL: required.APP_URL, APP_ENV: 'DEV' };
+
+    it.each([undefined, ''])('sem ela (%j), vale PROD', (value) => {
+      expect(validateEnv({ ...required, APP_ENV: value }).APP_ENV).toBe('PROD');
+      expect(() =>
+        validateEnv({ ...dev, APP_ENV: value, APP_URL: required.APP_URL }),
+      ).toThrow(/CENTRAL_ISSUER é obrigatória/);
+    });
+
+    it.each(['dev', 'development', 'PRODUCTION'])('recusa "%s"', (value) => {
+      expect(() => validateEnv({ ...required, APP_ENV: value })).toThrow(
+        /APP_ENV deve ser DEV ou PROD/,
+      );
+    });
+
+    it('DEV sobe sem os dados da Central e ignora os que estiverem no .env', () => {
+      const alone = validateEnv(dev);
+      expect(alone.APP_ENV).toBe('DEV');
+      expect(alone.CENTRAL_ISSUER).toBe('https://central.invalid');
+
+      const filled = validateEnv({ ...required, APP_ENV: 'DEV' });
+      expect(filled).toEqual(alone);
+    });
+
+    it('DEV continua exigindo o resto', () => {
+      expect(() => validateEnv({ ...dev, APP_URL: undefined })).toThrow(
+        /APP_URL é obrigatória/,
+      );
+    });
+
+    it('DEV nunca abre um servidor de produção', () => {
+      expect(() => validateEnv({ ...dev, NODE_ENV: 'production' })).toThrow(
+        /APP_ENV=DEV .* NODE_ENV=production/,
+      );
+    });
+
+    it('DEV nunca abre um endereço público', () => {
+      expect(() =>
+        validateEnv({ ...dev, APP_URL: 'https://habitos.exemplo.com' }),
+      ).toThrow(/APP_ENV=DEV .* localhost/);
+    });
+  });
+
   it('as migrations não precisam dos dados da Central', () => {
     expect(validateDatabaseEnv(database)).toMatchObject({ DB_PORT: 5442 });
   });

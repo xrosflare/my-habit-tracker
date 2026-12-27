@@ -32,6 +32,13 @@ Nada pendente.
   no banco sem dono que entre. Vale decidir por quanto tempo guardar e como
   apagar. Em `users`, ligada ao `sub`. *Origem:* login pela Central (2026-12-26).
 
+- [ ] **Dica (`title`) nos campos, botões e ícones** (frontend). Só as opções de
+  imagem e de cor do hábito têm. Faltam os demais botões e links, os campos do
+  hábito e os ícones que informam algo (lâmpada, carimbo, marca de feito), com um
+  teste que acuse o que ficar sem. Sem a dica, quem usa o mouse não descobre o que
+  um ícone faz. Em `src/components`, `src/habits`, `src/pages` e `src/toast`.
+  *Origem:* regra nova das dicas (2026-12-26).
+
 ## Baixa
 
 - [ ] **Telas muito largas** (frontend). O conteúdo para em 84rem (1344 px): num
@@ -47,3 +54,7 @@ Nada pendente.
   precisa estar no endereço do site (`APP_URL`), então a variável só serve vazia.
   Tirar do `client.ts`, do `Dockerfile`, do `docker-compose.yml` e dos
   `.env.example`. *Origem:* login pela Central (2026-12-26).
+- [ ] **`APP_ENV` no contrato da Central** (documentação, no repositório da
+  Central). O `INTEGRACAO.md` lista as variáveis de cada aplicação integrada e diz
+  que os dados da Central são obrigatórios; falta dizer que só com `APP_ENV=PROD`.
+  *Origem:* modo DEV (2026-12-26).

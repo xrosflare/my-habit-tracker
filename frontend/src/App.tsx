@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { CalendarPage } from './pages/CalendarPage'
+import { ChooseUserPage } from './pages/ChooseUserPage'
 import { Home } from './pages/Home'
 import { LoginProblemPage } from './pages/LoginProblemPage'
 import { SignedOutPage } from './pages/SignedOutPage'
@@ -15,6 +16,7 @@ export default function App() {
           {/* Públicas e fora do AuthProvider: ele mandaria de volta para o login. */}
           <Route path="saiu" element={<SignedOutPage />} />
           <Route path="nao-entrou" element={<LoginProblemPage />} />
+          <Route path="entrar" element={<ChooseUserPage />} />
           <Route
             element={
               <AuthProvider>

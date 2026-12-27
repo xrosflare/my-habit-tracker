@@ -34,6 +34,23 @@
   font-weight: 700;
 }
 
+/* Sem a Central e com usuários de teste: a lâmpada âmbar lembra que não é o app de verdade. */
+.dev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.dev::before {
+  content: '';
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--attention);
+  box-shadow: 0 0 6px var(--attention-glow);
+}
+
 .action {
   display: inline-grid;
   place-items: center;

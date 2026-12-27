@@ -5,7 +5,7 @@ naquela área. Como registrar uma nova: [README.md](README.md).
 
 ## Backend
 
-Nenhuma lição ainda.
+- [`upsert` altera o objeto](backend-upsert-altera-o-objeto.md): `upsert`, `insert` e `save` do TypeORM escrevem no objeto recebido; se ele continua em uso (constante, cache), passe uma cópia.
 
 ## Frontend
 

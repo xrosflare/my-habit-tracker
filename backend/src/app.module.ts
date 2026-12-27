@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConditionalModule, ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module.js';
 import './auth/authentication.types.js';
 import { CENTRAL } from './auth/auth.service.js';
+import { DevLoginModule } from './auth/dev/dev-login.module.js';
 import { SESSION_COOKIE } from './auth/session-auth.provider.js';
 import { CENTRAL_FETCH } from './central/central.fetch.js';
 import { CentralModule } from './central/central.module.js';
@@ -85,6 +86,11 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     HabitsModule,
     AuthModule,
+    ConditionalModule.registerWhen(
+      DevLoginModule,
+      (env) => env.APP_ENV === 'DEV',
+      { debug: false },
+    ),
   ],
   controllers: [HealthController],
 })

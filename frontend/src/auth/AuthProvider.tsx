@@ -8,7 +8,8 @@ import { AuthContext, type AuthState } from './context'
 
 /**
  * Sessão de quem está usando o app. Aqui não há login: sem sessão, o navegador
- * vai para a Central, e ela o devolve já com a sessão aberta.
+ * vai para a Central, e ela o devolve já com a sessão aberta. No modo DEV, a API
+ * troca a Central pela tela que escolhe um usuário fictício.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
@@ -48,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     onUnauthorized(() => {
       if (status.current === 'leaving') return
-      if (status.current === 'authenticated') toast.warning('Sua sessão terminou. Abrindo a Central…')
+      if (status.current === 'authenticated') toast.warning('Sua sessão terminou. Abrindo o login…')
       change({ status: 'leaving' })
       goToCentral()
     })

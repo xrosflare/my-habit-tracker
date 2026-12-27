@@ -19,7 +19,7 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
 
   async function handleLeave() {
     setLeaving(true)
-    // Deu certo: o navegador vai para a Central. Falhou: o aviso explica, e o botão volta.
+    // Deu certo: o navegador sai daqui. Falhou: o aviso explica, e o botão volta.
     if (!(await leave())) setLeaving(false)
   }
 
@@ -35,9 +35,13 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
         <div className={styles.account}>
           <ThemeToggle />
           <span className={styles.userName}>{user.name}</span>
-          <a href={CENTRAL_URL} className={styles.action}>
-            Voltar para a Central
-          </a>
+          {user.dev ? (
+            <span className={styles.dev}>Modo DEV</span>
+          ) : (
+            <a href={CENTRAL_URL} className={styles.action}>
+              Voltar para a Central
+            </a>
+          )}
           <button type="button" className={styles.action} disabled={leaving} onClick={() => void handleLeave()}>
             {leaving ? 'Saindo…' : 'Sair'}
           </button>

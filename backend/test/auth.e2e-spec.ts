@@ -7,6 +7,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { DEV_USERS } from '../src/auth/dev/dev-users.js';
 import { SESSION_COOKIE } from '../src/auth/session-auth.provider.js';
 import {
   createApp,
@@ -76,9 +77,12 @@ describe('Login pela Central (e2e)', () => {
         .expect(401);
     });
 
-    it('não existe mais entrada sem senha', async () => {
-      await http().post('/api/auth/dev-login').send({}).expect(404);
-      await http().get('/api/auth/options').expect(404);
+    it('a entrada sem senha do modo DEV não existe', async () => {
+      await http().get('/api/auth/dev/users').expect(404);
+      await http()
+        .post('/api/auth/dev/login')
+        .send({ userId: DEV_USERS[0].id })
+        .expect(404);
     });
 
     it('leva à Central com PKCE, state e nonce, e prende a volta a este navegador', async () => {
@@ -119,6 +123,7 @@ describe('Login pela Central (e2e)', () => {
         id: ana.id,
         name: 'Ana',
         username: 'ana',
+        dev: false,
       });
     });
 
@@ -150,7 +155,11 @@ describe('Login pela Central (e2e)', () => {
       const renamed = { id: bruno.id, name: 'Bruno Lima' };
       const after = await signInAs(app, central, renamed);
 
-      await me(after.cookie).expect(200, { ...renamed, username: null });
+      await me(after.cookie).expect(200, {
+        ...renamed,
+        username: null,
+        dev: false,
+      });
       const habits = await http()
         .get('/api/habits')
         .set('Cookie', after.cookie)
@@ -382,14 +391,14 @@ describe('Login pela Central (e2e)', () => {
     });
   });
 
-  it('sessão sem um login da Central não vale', async () => {
+  it('sessão sem um login da Central, como a do modo DEV, não vale', async () => {
     const session = await signInAs(app, central, ana);
-    await app
-      .get(DataSource)
-      .query(
-        'UPDATE sessions SET refresh_token = NULL WHERE central_sid = $1',
-        [session.sid],
-      );
+    await app.get(DataSource).query(
+      `UPDATE sessions
+            SET refresh_token = NULL, id_token = NULL, checked_at = NULL
+          WHERE central_sid = $1`,
+      [session.sid],
+    );
 
     await me(session.cookie).expect(401);
   });
