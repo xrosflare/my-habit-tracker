@@ -27,14 +27,23 @@ export function Sheet({ label, busy, title, nav, children }: SheetProps) {
 interface SheetArrowProps {
   direction: 'left' | 'right'
   label: string
+  /** Dica: para onde a seta vai ou, bloqueada, o motivo. */
+  title: string
   disabled: boolean
   onClick: () => void
 }
 
 /** Seta da faixa, para a folha anterior ou a próxima. */
-export function SheetArrow({ direction, label, disabled, onClick }: SheetArrowProps) {
+export function SheetArrow({ direction, label, title, disabled, onClick }: SheetArrowProps) {
   return (
-    <button type="button" className={styles.arrow} aria-label={label} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={styles.arrow}
+      title={title}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
       <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
         <path
           d={direction === 'left' ? 'M10 3 5 8l5 5' : 'm6 3 5 5-5 5'}

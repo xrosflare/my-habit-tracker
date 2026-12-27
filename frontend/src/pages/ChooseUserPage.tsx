@@ -65,7 +65,12 @@ export function ChooseUserPage() {
     return (
       <DayLeaf title="Não deu para abrir" lamp="danger">
         <p role="alert">Os usuários de teste não carregaram. Confira se a API está rodando.</p>
-        <button type="button" className="button button-primary" onClick={retry}>
+        <button
+          type="button"
+          className="button button-primary"
+          title="Carregar de novo os usuários de teste"
+          onClick={retry}
+        >
           Tentar de novo
         </button>
       </DayLeaf>
@@ -80,6 +85,7 @@ export function ChooseUserPage() {
             <button
               type="button"
               className={styles.user}
+              title={entering === null ? `Entrar como ${user.name}, sem senha` : 'Espere: a entrada está em andamento'}
               disabled={entering !== null}
               onClick={() => void choose(user)}
             >

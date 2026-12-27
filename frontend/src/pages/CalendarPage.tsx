@@ -50,7 +50,12 @@ export function CalendarPage() {
         {calendar.status === 'error' && (
           <div className={styles.error} role="alert">
             <p>Não foi possível carregar os hábitos deste mês.</p>
-            <button type="button" className="button button-outline" onClick={calendar.retry}>
+            <button
+              type="button"
+              className="button button-outline"
+              title="Carregar de novo os hábitos deste mês"
+              onClick={calendar.retry}
+            >
               Tentar de novo
             </button>
           </div>

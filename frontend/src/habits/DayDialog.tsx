@@ -30,6 +30,7 @@ export function DayDialog({ day, habits, calendar, onClose, onNew }: DayDialogPr
                     habit={habit}
                     checked={calendar.isChecked(habit.id, day)}
                     pending={calendar.isPending(habit.id, day)}
+                    when={`em ${formatDay(day)}`}
                     onToggle={() => void calendar.toggle(habit, day)}
                   >
                     {calendar.weekCount(habit.id, day)} de {habit.weeklyGoal} na semana
@@ -40,11 +41,21 @@ export function DayDialog({ day, habits, calendar, onClose, onNew }: DayDialogPr
           )}
           <div className={styles.footer}>
             {habits.length === 0 && (
-              <button type="button" className="button button-primary" onClick={onNew}>
+              <button
+                type="button"
+                className="button button-primary"
+                title="Cadastrar o seu primeiro hábito"
+                onClick={onNew}
+              >
                 Novo hábito
               </button>
             )}
-            <button type="button" className="button button-outline" onClick={close}>
+            <button
+              type="button"
+              className="button button-outline"
+              title="Voltar ao calendário. As marcas são salvas na hora"
+              onClick={close}
+            >
               Fechar
             </button>
           </div>

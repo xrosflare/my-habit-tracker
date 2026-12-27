@@ -19,6 +19,7 @@ const COLOR_NAMES: Record<HabitColor, string> = {
 
 const GOALS = [1, 2, 3, 4, 5, 6, 7]
 const NO_ICON = 'Sem imagem'
+const NO_ICON_HINT = 'Sem imagem: fica a inicial do nome'
 const NAME_REQUIRED = 'Informe o nome do hábito'
 
 function goalText(goal: number): string {
@@ -46,6 +47,10 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
   const [busy, setBusy] = useState<'saving' | 'removing' | null>(null)
   const [confirming, setConfirming] = useState(false)
   const id = useId()
+
+  /** A dica de um botão ou, com tudo bloqueado, o que está em andamento. */
+  const hint = (text: string) =>
+    busy ? `Espere: o hábito está sendo ${busy === 'saving' ? 'salvo' : 'excluído'}` : text
 
   async function handleSubmit(event: FormEvent, close: () => void) {
     event.preventDefault()
@@ -91,6 +96,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
                 maxLength={60}
                 autoComplete="off"
                 placeholder="Academia, leitura, violão…"
+                title="Escreva o nome do hábito, com até 60 letras"
                 data-autofocus
                 aria-invalid={error !== null}
                 aria-describedby={error ? `${id}-error` : undefined}
@@ -110,7 +116,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
                   const art = option && HABIT_ICON_ART[option]
                   const label = art ? art.label : NO_ICON
                   return (
-                    <label key={label} className={styles.icon} title={label}>
+                    <label key={label} className={styles.icon} title={art ? label : NO_ICON_HINT}>
                       <input
                         type="radio"
                         className="visually-hidden"
@@ -139,7 +145,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
               <legend>Quantas vezes por semana você pretende fazer?</legend>
               <div className={styles.goals}>
                 {GOALS.map((goal) => (
-                  <label key={goal} className={styles.goal}>
+                  <label key={goal} className={styles.goal} title={goalText(goal)}>
                     <input
                       type="radio"
                       className="visually-hidden"
@@ -180,6 +186,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
               <button
                 type="button"
                 className="button button-outline"
+                title={hint('Voltar sem excluir nada')}
                 disabled={busy !== null}
                 onClick={() => setConfirming(false)}
               >
@@ -188,6 +195,7 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
               <button
                 type="button"
                 className="button button-danger"
+                title={hint(`Apagar “${habit.name}” e todos os dias marcados, para sempre`)}
                 disabled={busy !== null}
                 onClick={() => void handleRemove(habit, close)}
               >
@@ -200,13 +208,19 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
                 <button
                   type="button"
                   className={`button button-danger ${styles.remove}`}
+                  title={hint(`Excluir “${habit.name}”. Antes de apagar, pede confirmação`)}
                   disabled={busy !== null}
                   onClick={() => setConfirming(true)}
                 >
                   Excluir hábito
                 </button>
               )}
-              <button type="submit" className="button button-primary" disabled={busy !== null}>
+              <button
+                type="submit"
+                className="button button-primary"
+                title={hint(habit ? `Salvar as mudanças de “${habit.name}”` : 'Criar o hábito e voltar ao calendário')}
+                disabled={busy !== null}
+              >
                 {busy === 'saving' ? 'Salvando…' : 'Salvar hábito'}
               </button>
             </div>

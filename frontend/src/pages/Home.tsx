@@ -14,7 +14,7 @@ export function Home() {
     return (
       <DayLeaf title="Não deu para abrir" lamp="danger">
         <p role="alert">{state.message}</p>
-        <button type="button" className="button button-primary" onClick={retry}>
+        <button type="button" className="button button-primary" title="Abrir o app de novo" onClick={retry}>
           Tentar de novo
         </button>
       </DayLeaf>

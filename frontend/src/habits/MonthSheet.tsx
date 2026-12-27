@@ -16,6 +16,12 @@ import { Stamp } from './Stamp'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './MonthSheet.module.css'
 
+/** "dezembro de 2026". */
+const fullMonth = (month: string) => `${formatMonth(month)} de ${month.slice(0, 4)}`
+
+/** O que falta para abrir um dia, enquanto o mês não está pronto. */
+const NOT_READY = { loading: 'carregando…', error: 'não carregou', ready: null }
+
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 /** Mais que isso não cabe no dia: o resto vira "+2". */
@@ -32,13 +38,13 @@ interface MonthSheetProps {
 /** A folha do mês: cada dia mostra os carimbos dos hábitos feitos e abre a lista para marcar. */
 export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }: MonthSheetProps) {
   const days = daysIn(monthRange(month))
-  const ready = calendar.status === 'ready'
   const isCurrent = month === monthOf(today)
-  const title = `${formatMonth(month)} de ${month.slice(0, 4)}`
+  const previous = addMonths(month, -1)
+  const next = addMonths(month, 1)
 
   return (
     <Sheet
-      label={`Calendário de ${title}`}
+      label={`Calendário de ${fullMonth(month)}`}
       busy={calendar.status === 'loading'}
       title={
         <>
@@ -48,21 +54,28 @@ export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }:
       nav={
         <>
           {!isCurrent && (
-            <button type="button" className={sheet.text} onClick={() => onChangeMonth(monthOf(today))}>
+            <button
+              type="button"
+              className={sheet.text}
+              title={`Voltar para ${fullMonth(monthOf(today))}`}
+              onClick={() => onChangeMonth(monthOf(today))}
+            >
               Mês atual
             </button>
           )}
           <SheetArrow
             direction="left"
             label="Mês anterior"
+            title={month === FIRST_MONTH ? 'O calendário começa neste mês' : `Ver ${fullMonth(previous)}`}
             disabled={month === FIRST_MONTH}
-            onClick={() => onChangeMonth(addMonths(month, -1))}
+            onClick={() => onChangeMonth(previous)}
           />
           <SheetArrow
             direction="right"
             label="Próximo mês"
+            title={isCurrent ? 'Este é o mês atual: o próximo ainda não chegou' : `Ver ${fullMonth(next)}`}
             disabled={isCurrent}
-            onClick={() => onChangeMonth(addMonths(month, 1))}
+            onClick={() => onChangeMonth(next)}
           />
         </>
       }
@@ -81,7 +94,7 @@ export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }:
             <Day
               day={day}
               isToday={day === today}
-              disabled={!ready || day > today}
+              blocked={day > today ? 'ainda não chegou' : NOT_READY[calendar.status]}
               done={(calendar.habits ?? []).filter((habit) => calendar.isChecked(habit.id, day))}
               onOpen={() => onOpenDay(day)}
             />
@@ -101,20 +114,23 @@ function Blanks({ count }: { count: number }) {
 interface DayProps {
   day: string
   isToday: boolean
-  disabled: boolean
+  /** Por que o dia não abre; `null` se abre. */
+  blocked: string | null
   done: Habit[]
   onOpen: () => void
 }
 
-function Day({ day, isToday, disabled, done, onOpen }: DayProps) {
+function Day({ day, isToday, blocked, done, onOpen }: DayProps) {
   const shown = done.length > MAX_STAMPS ? done.slice(0, MAX_STAMPS - 1) : done
+  const hidden = done.slice(shown.length)
   const summary = done.length > 0 ? `Feito: ${done.map((habit) => habit.name).join(', ')}` : 'Nada marcado'
 
   return (
     <button
       type="button"
       className={styles.day}
-      disabled={disabled}
+      title={`${isToday ? 'Hoje, ' : ''}${formatDay(day)}: ${blocked ?? 'abrir para marcar os hábitos'}`}
+      disabled={blocked !== null}
       aria-current={isToday ? 'date' : undefined}
       aria-label={`${formatDay(day)}, ${formatWeekday(day)}. ${summary}`}
       onClick={onOpen}
@@ -126,9 +142,23 @@ function Day({ day, isToday, disabled, done, onOpen }: DayProps) {
       {done.length > 0 && (
         <span className={styles.stamps}>
           {shown.map((habit) => (
-            <Stamp key={habit.id} name={habit.name} color={habit.color} icon={habit.icon} done />
+            <Stamp
+              key={habit.id}
+              name={habit.name}
+              color={habit.color}
+              icon={habit.icon}
+              done
+              title={`“${habit.name}” feito em ${formatDay(day)}`}
+            />
           ))}
-          {shown.length < done.length && <span className={styles.more}>+{done.length - shown.length}</span>}
+          {hidden.length > 0 && (
+            <span
+              className={styles.more}
+              title={`Feitos também: ${hidden.map((habit) => `“${habit.name}”`).join(', ')}`}
+            >
+              +{hidden.length}
+            </span>
+          )}
         </span>
       )}
     </button>

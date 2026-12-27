@@ -12,6 +12,12 @@ interface DayLeafProps {
   children: ReactNode
 }
 
+const LAMP_HINTS = {
+  ok: 'Luz verde: deu certo',
+  attention: 'Luz âmbar: atenção',
+  danger: 'Luz vermelha: algo deu errado',
+}
+
 /** Tela de quem está fora do app: a folha do dia, de arrancar, e um recado. */
 export function DayLeaf({ title, lamp, children }: DayLeafProps) {
   const today = useToday()
@@ -30,7 +36,7 @@ export function DayLeaf({ title, lamp, children }: DayLeafProps) {
 
         <div className={styles.message}>
           <h1 className={styles.title}>
-            <span className={styles.lamp} data-lamp={lamp} aria-hidden="true" />
+            <span className={styles.lamp} data-lamp={lamp} title={LAMP_HINTS[lamp]} aria-hidden="true" />
             {title}
           </h1>
           {children}
