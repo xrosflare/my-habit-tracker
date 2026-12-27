@@ -523,6 +523,22 @@ describe('Calendário', () => {
 })
 
 describe('Cadastro de hábito', () => {
+  const NAME_HELP = 'Até 60 letras, com os espaços.'
+
+  it('mostra o limite do nome embaixo do campo, também para o leitor de tela', async () => {
+    fakeServer()
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+
+    const field = screen.getByLabelText('Qual é o hábito?')
+    expect(screen.getByText(NAME_HELP)).toBeVisible()
+    expect(field).toHaveAccessibleDescription(NAME_HELP)
+    await user.click(field)
+    await user.paste('a'.repeat(61))
+    expect(field).toHaveValue('a'.repeat(60))
+  })
+
   it('pergunta quantas vezes por semana e cria o hábito com a primeira cor livre', async () => {
     const { calls } = fakeServer({ habits: [GYM] })
     const user = await openCalendar()
@@ -589,7 +605,7 @@ describe('Cadastro de hábito', () => {
 
     const field = screen.getByLabelText('Qual é o hábito?')
     expect(field).toBeInvalid()
-    expect(field).toHaveAccessibleDescription('Informe o nome do hábito')
+    expect(field).toHaveAccessibleDescription(`Informe o nome do hábito ${NAME_HELP}`)
     expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
     expect(calls('POST')).toEqual([])
   })
@@ -604,7 +620,7 @@ describe('Cadastro de hábito', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
 
     const field = screen.getByLabelText('Qual é o hábito?')
-    await waitFor(() => expect(field).toHaveAccessibleDescription(message))
+    await waitFor(() => expect(field).toHaveAccessibleDescription(`${message} ${NAME_HELP}`))
     expect(field).toHaveValue('Academia')
     expect(screen.getByRole('button', { name: 'Salvar hábito' })).toBeEnabled()
     expect(toasts()[0]).toHaveAttribute('data-kind', 'error')

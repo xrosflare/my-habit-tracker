@@ -20,6 +20,8 @@ const COLOR_NAMES: Record<HabitColor, string> = {
 const GOALS = [1, 2, 3, 4, 5, 6, 7]
 const NO_ICON = 'Sem imagem'
 const NO_ICON_HINT = 'Sem imagem: fica a inicial do nome'
+/** O mesmo limite da API (`habits.schemas.ts`). */
+const NAME_LIMIT = 60
 const NAME_REQUIRED = 'Informe o nome do hábito'
 
 function goalText(goal: number): string {
@@ -93,13 +95,12 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
                 id={`${id}-name`}
                 className={styles.input}
                 value={name}
-                maxLength={60}
+                maxLength={NAME_LIMIT}
                 autoComplete="off"
                 placeholder="Academia, leitura, violão…"
-                title="Escreva o nome do hábito, com até 60 letras"
                 data-autofocus
                 aria-invalid={error !== null}
-                aria-describedby={error ? `${id}-error` : undefined}
+                aria-describedby={error ? `${id}-error ${id}-help` : `${id}-help`}
                 onChange={(event) => setName(event.target.value)}
               />
               {error && (
@@ -107,6 +108,9 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
                   {error}
                 </p>
               )}
+              <p id={`${id}-help`} className={styles.hint}>
+                Até {NAME_LIMIT} letras, com os espaços.
+              </p>
             </div>
 
             <fieldset className={styles.field}>
