@@ -34,6 +34,9 @@ services:
       db:
         condition: service_healthy
     environment:
+      # Quem valida os usuários: PROD, a Central; DEV, ninguém (usuários fictícios).
+      # Sem .env vale PROD: um esquecimento nunca abre o app sem senha.
+      APP_ENV: ${APP_ENV:-PROD}
       # Sem .env, assume produção. O .env.example liga o modo local (development).
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
@@ -50,7 +53,7 @@ services:
       SESSION_IDLE_TTL: ${SESSION_IDLE_TTL:-2h}
       SESSION_ABSOLUTE_TTL: ${SESSION_ABSOLUTE_TTL:-12h}
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
-      # Login pela Central. Sem as credenciais a API não sobe e diz como gerar.
+      # Login pela Central. Em PROD, sem as credenciais a API não sobe e diz como gerar.
       # Vazias aqui, e não obrigatórias (:?), para "up db" funcionar sem elas.
       APP_URL: ${APP_URL:-http://localhost:8090}
       CENTRAL_ISSUER: ${CENTRAL_ISSUER:-http://localhost:8080}
