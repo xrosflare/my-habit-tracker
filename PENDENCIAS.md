@@ -51,3 +51,8 @@ Nada pendente.
   Central). O `INTEGRACAO.md` lista as variáveis de cada aplicação integrada e diz
   que os dados da Central são obrigatórios; falta dizer que só com `APP_ENV=PROD`.
   *Origem:* modo DEV (2026-12-26).
+- [ ] **Pergunta cortada ao girar o celular, no Safari** (frontend). Com a janela
+  do hábito aberta, estreitar a tela não quebra de novo o `<legend>`: "Quantas
+  vezes por semana você pretende fazer?" passa da borda em até 390 px. Aberta já
+  no tamanho certo, sai direito. Visto no WebKit do Playwright; falta conferir num
+  iPhone. Em `HabitDialog.tsx`. *Origem:* dicas nos botões (2026-12-26).
