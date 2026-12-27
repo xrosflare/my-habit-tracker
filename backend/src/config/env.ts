@@ -1,3 +1,4 @@
+import { BlockList, isIPv4 } from 'node:net';
 import { z } from 'zod';
 
 const csv = z.string().transform((value) =>
@@ -19,6 +20,15 @@ export const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
   '127.0.0.1',
   '[::1]',
 ]);
+
+/** Redes domésticas (RFC 1918): a internet nunca leva a estes endereços. */
+const PRIVATE_NETWORKS = new BlockList();
+PRIVATE_NETWORKS.addSubnet('10.0.0.0', 8);
+PRIVATE_NETWORKS.addSubnet('172.16.0.0', 12);
+PRIVATE_NETWORKS.addSubnet('192.168.0.0', 16);
+
+export const isPrivateHost = (hostname: string): boolean =>
+  isIPv4(hostname) && PRIVATE_NETWORKS.check(hostname);
 
 /**
  * Só o endereço de um site (`https://habitos.exemplo.com`). `http` apenas na
@@ -112,6 +122,23 @@ const baseEnvSchema = databaseEnvSchema.extend({
   CORS_ORIGINS: csv.default(['http://localhost:5183']),
   TRUST_PROXY: z.stringbool().default(false),
 
+  /**
+   * IP deste computador na rede local, para abrir o app em outro aparelho, por https
+   * (frontend/lan-https.sh). Vazia, só o próprio computador.
+   */
+  LAN_HOST: optional(
+    z
+      .string()
+      .refine(
+        isPrivateHost,
+        'LAN_HOST deve ser o IP deste computador na rede local, sem porta (ex.: 192.168.0.10)',
+      ),
+  ),
+  /** Porta do https na rede local. */
+  HTTPS_PORT: z.coerce.number().int().positive().default(8453),
+  /** Certificado raiz dos apps desta máquina, para chamar a Central pelo IP dela. */
+  LAN_CA_FILE: optional(z.string().min(1)),
+
   /** Endereço deste site no navegador: a Central devolve a pessoa a ele. */
   APP_URL: siteUrl('APP_URL'),
   /** Endereço da Central no navegador: o `iss` dos tokens. */
@@ -133,7 +160,7 @@ const baseEnvSchema = databaseEnvSchema.extend({
 });
 
 /** Regras entre variáveis: onde o DEV pode ligar e os prazos da sessão. */
-export const envSchema = baseEnvSchema.superRefine((env, ctx) => {
+const checkedEnvSchema = baseEnvSchema.superRefine((env, ctx) => {
   if (env.APP_ENV === 'DEV') {
     if (env.NODE_ENV === 'production') {
       ctx.addIssue({
@@ -143,12 +170,13 @@ export const envSchema = baseEnvSchema.superRefine((env, ctx) => {
           'APP_ENV=DEV deixa entrar sem senha e não vale com NODE_ENV=production: use APP_ENV=PROD',
       });
     }
-    if (!LOOPBACK_HOSTS.has(new URL(env.APP_URL).hostname)) {
+    const { hostname } = new URL(env.APP_URL);
+    if (!LOOPBACK_HOSTS.has(hostname) && !isPrivateHost(hostname)) {
       ctx.addIssue({
         code: 'custom',
         path: ['APP_ENV'],
         message:
-          'APP_ENV=DEV deixa entrar sem senha e só vale com APP_URL em localhost: use APP_ENV=PROD',
+          'APP_ENV=DEV deixa entrar sem senha e só vale com APP_URL em localhost ou na rede local: use APP_ENV=PROD',
       });
     }
   }
@@ -168,6 +196,18 @@ export const envSchema = baseEnvSchema.superRefine((env, ctx) => {
         'SESSION_IDLE_TTL não pode ser maior que SESSION_ABSOLUTE_TTL, a validade máxima da sessão',
     });
   }
+});
+
+type LanSettings = { LAN_HOST?: string; HTTPS_PORT: number };
+
+/** O endereço deste app na rede local, ou `null` se ele não está aberto a ela. */
+export const lanUrl = ({ LAN_HOST, HTTPS_PORT }: LanSettings) =>
+  LAN_HOST ? `https://${LAN_HOST}:${HTTPS_PORT}` : null;
+
+export const envSchema = checkedEnvSchema.transform((env) => {
+  // O endereço da rede local é deste site: não depende de alguém lembrar de o pôr na lista.
+  const lan = lanUrl(env);
+  return lan ? { ...env, CORS_ORIGINS: [...env.CORS_ORIGINS, lan] } : env;
 });
 
 export type Env = z.infer<typeof envSchema>;

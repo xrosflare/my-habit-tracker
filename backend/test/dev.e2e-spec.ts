@@ -25,6 +25,8 @@ vi.hoisted(() => {
   vi.stubEnv('CENTRAL_ISSUER', '');
   vi.stubEnv('CENTRAL_CLIENT_ID', '');
   vi.stubEnv('CENTRAL_CLIENT_SECRET', '');
+  vi.stubEnv('LAN_HOST', '192.168.0.10');
+  vi.stubEnv('HTTPS_PORT', '8453');
 });
 
 describe('Modo DEV (e2e)', () => {
@@ -129,6 +131,20 @@ describe('Modo DEV (e2e)', () => {
       .set('Origin', 'https://malicioso.exemplo.com')
       .send({ userId: ana.id })
       .expect(403);
+  });
+
+  it('pela rede local, só o endereço https do próprio app abre a sessão', async () => {
+    const enterFrom = (origin: string) =>
+      http()
+        .post('/api/auth/dev/login')
+        .set('Origin', origin)
+        .send({ userId: ana.id });
+
+    const response = await enterFrom('https://192.168.0.10:8453').expect(204);
+    cookies.push(sessionSetCookie(response)!.split(';')[0]);
+
+    await enterFrom('http://192.168.0.10:8090').expect(403);
+    await enterFrom('https://192.168.0.11:8453').expect(403);
   });
 
   it('o hábito de um não aparece para o outro', async () => {
