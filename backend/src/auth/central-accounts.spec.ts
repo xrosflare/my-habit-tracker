@@ -15,7 +15,7 @@ const tokens = {
 
 /** Resolve a conta como no retorno do login; devolve também o que ficou anotado. */
 async function resolve(claims: Record<string, unknown>, given = tokens) {
-  const users = { saveFromCentral: vi.fn() };
+  const users = { saveOnLogin: vi.fn() };
   const accounts = new CentralAccounts(
     users as unknown as UsersService,
     { registerHandler: vi.fn() } as unknown as AuthenticationRegistry,
@@ -36,7 +36,7 @@ describe('CentralAccounts', () => {
     });
 
     expect(user).toEqual({ id: sub });
-    expect(users.saveFromCentral).toHaveBeenCalledWith({
+    expect(users.saveOnLogin).toHaveBeenCalledWith({
       id: sub,
       name: 'Ana Souza',
       username: 'ana',
@@ -50,7 +50,7 @@ describe('CentralAccounts', () => {
 
   it('aceita quem não tem nome de usuário na Central', async () => {
     const { users } = await resolve({ sub, sid: 's', name: 'Ana' });
-    expect(users.saveFromCentral).toHaveBeenCalledWith({
+    expect(users.saveOnLogin).toHaveBeenCalledWith({
       id: sub,
       name: 'Ana',
       username: null,
@@ -73,7 +73,7 @@ describe('CentralAccounts', () => {
     const { user, users, login } = await resolve(claims, given);
 
     expect(user).toBeNull();
-    expect(users.saveFromCentral).not.toHaveBeenCalled();
+    expect(users.saveOnLogin).not.toHaveBeenCalled();
     expect(login).toBeUndefined();
   });
 });

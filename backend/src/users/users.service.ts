@@ -14,9 +14,10 @@ export class UsersService {
   }
 
   /** Chamado a cada login: cria a pessoa na primeira vez e atualiza o nome nas outras. */
-  async saveFromCentral(
+  async saveOnLogin(
     user: Pick<User, 'id' | 'name' | 'username'>,
   ): Promise<void> {
-    await this.users.upsert(user, ['id']);
+    // Uma cópia: o `upsert` escreve no objeto que recebe (a data de criação).
+    await this.users.upsert({ ...user }, ['id']);
   }
 }

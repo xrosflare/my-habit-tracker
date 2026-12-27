@@ -47,7 +47,7 @@ export class CentralAccounts extends OidcAccountResolver {
     }
 
     const { sub, sid, name, preferred_username } = claims.data;
-    await this.users.saveFromCentral({
+    await this.users.saveOnLogin({
       id: sub,
       name,
       username: preferred_username ?? null,

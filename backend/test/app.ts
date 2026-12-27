@@ -14,18 +14,26 @@ import { FakeCentral, type Person } from './central.js';
 export const LOGIN = '/api/auth/oidc/central/login';
 
 /** Sobe a aplicação inteira, com o banco do .env e uma Central de mentira. */
-export async function createApp(central = new FakeCentral()): Promise<{
+export async function createApp(): Promise<{
   app: NestExpressApplication;
   central: FakeCentral;
 }> {
+  const central = new FakeCentral();
+  return { app: await startApp(central.fetch), central };
+}
+
+/** Sobe a aplicação inteira, mandando a `centralFetch` o que iria para a Central. */
+export async function startApp(
+  centralFetch: typeof fetch,
+): Promise<NestExpressApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CENTRAL_FETCH)
-    .useValue(central.fetch)
+    .useValue(centralFetch)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
   await app.init();
-  return { app, central };
+  return app;
 }
 
 /** Os cookies que a resposta mandou guardar, inteiros (com os atributos). */
