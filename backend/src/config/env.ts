@@ -45,6 +45,16 @@ const centralCredential = (name: string) =>
       `${name} é obrigatória: na Central, abra Administração > Sistemas > Editar > Ligar login único`,
     );
 
+/**
+ * Em DEV ninguém fala com a Central: estes valores tomam o lugar dos que
+ * estiverem no .env. O domínio `.invalid` não existe, por definição.
+ */
+const NO_CENTRAL = {
+  CENTRAL_ISSUER: 'https://central.invalid',
+  CENTRAL_CLIENT_ID: 'dev',
+  CENTRAL_CLIENT_SECRET: 'dev',
+};
+
 const DURATION_UNITS = {
   s: 1_000,
   m: 60_000,
@@ -85,6 +95,16 @@ const databaseEnvSchema = z.object({
 });
 
 const baseEnvSchema = databaseEnvSchema.extend({
+  /**
+   * Quem valida os usuários. PROD: a Central. DEV: ninguém; a pessoa escolhe um
+   * usuário fictício. Sem ela vale PROD, para um esquecimento nunca abrir o app.
+   */
+  APP_ENV: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .enum(['DEV', 'PROD'], { error: 'APP_ENV deve ser DEV ou PROD' })
+      .default('PROD'),
+  ),
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
@@ -112,8 +132,26 @@ const baseEnvSchema = databaseEnvSchema.extend({
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
 });
 
-/** Regras entre variáveis: os prazos da sessão precisam ser coerentes. */
+/** Regras entre variáveis: onde o DEV pode ligar e os prazos da sessão. */
 export const envSchema = baseEnvSchema.superRefine((env, ctx) => {
+  if (env.APP_ENV === 'DEV') {
+    if (env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_ENV'],
+        message:
+          'APP_ENV=DEV deixa entrar sem senha e não vale com NODE_ENV=production: use APP_ENV=PROD',
+      });
+    }
+    if (!LOOPBACK_HOSTS.has(new URL(env.APP_URL).hostname)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_ENV'],
+        message:
+          'APP_ENV=DEV deixa entrar sem senha e só vale com APP_URL em localhost: use APP_ENV=PROD',
+      });
+    }
+  }
   const idle = durationToMs(env.SESSION_IDLE_TTL);
   if (idle <= SESSION_TOUCH_INTERVAL_MS) {
     ctx.addIssue({
@@ -136,7 +174,7 @@ export type Env = z.infer<typeof envSchema>;
 export type DatabaseEnv = z.infer<typeof databaseEnvSchema>;
 
 export const validateEnv = (raw: Record<string, unknown>): Env =>
-  parse(envSchema, raw);
+  parse(envSchema, raw.APP_ENV === 'DEV' ? { ...raw, ...NO_CENTRAL } : raw);
 
 /** Só o banco: as migrations pela linha de comando não falam com a Central. */
 export const validateDatabaseEnv = (
