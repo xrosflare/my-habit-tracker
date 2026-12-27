@@ -39,7 +39,7 @@ globais (`describe`, `vi`) não precisam de import; no frontend, importe de
 | Migration | rode o e2e: `test/global-setup.ts` compila e aplica as migrations antes |
 | Função pura em `lib/` | `*.test.ts`, com vazio, acento, pontuação e virada de mês e de ano |
 | Chamada em `api/client.ts` | `api/client.test.ts`: método, URL, corpo e a mensagem de erro que a tela mostra |
-| Tela | `App.test.tsx`: o app inteiro contra o `fakeServer`, pelo que a pessoa vê e faz. Tela, janela ou estado novo entra também em `hints.test.tsx`, que cobra a dica (`title`) de cada botão, campo e ícone |
+| Tela | `App.test.tsx`: o app inteiro contra o `fakeServer`, pelo que a pessoa vê e faz. Tela, janela ou estado novo entra também em `hints.test.tsx`, que cobra a dica (`title`) do que não se explica sozinho |
 
 ### Apoio do backend
 
@@ -65,8 +65,8 @@ globais (`describe`, `vi`) não precisam de import; no frontend, importe de
   `leaveFor` mandaria o navegador.
 - Fixe o relógio com `vi.useFakeTimers({ toFake: ['Date'], now })`: falsear só o
   `Date` deixa o `userEvent` funcionar.
-- `hintProblems()` (`src/test/hints.ts`) lista o que está na tela sem dica e as dicas
-  repetidas: espere `[]`. A dica em si (o balão) é desenhada pelo navegador, e não
+- `hintProblems()` (`src/test/hints.ts`) lista o ícone, o botão sem texto claro e o
+  item bloqueado que estão sem dica, e as dicas repetidas: espere `[]`. A dica em si (o balão) é desenhada pelo navegador, e não
   aparece no jsdom nem em fotos.
 - Avisos: procure em `region` "Notificações" e confira a cor pelo `data-kind`
   (`success`, `warning`, `error`, `loading`).
