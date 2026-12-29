@@ -51,7 +51,7 @@ responde diferente.
 - Com `LAN_HOST` no `.env` da raiz, o nginx atende também em `https://<LAN_HOST>:8453`,
   para abrir o app em outro aparelho. Passo a passo no README, "Abrir em outro aparelho".
 - `frontend/lan-https.sh` cria o certificado quando o container sobe. O arquivo é igual na
-  Central, no Hábitos e no Filmes Assistidos: mudou aqui, mude nos três.
+  Central, no Hábitos e no Minha Coleção: mudou aqui, mude nos três.
 - O certificado raiz vale só para `localhost` e redes domésticas (`nameConstraints`), e a
   chave dele nunca chega ao backend, que recebe apenas a pasta `public`.
 - Na rede aparece só o site: banco e API ficam presos a `127.0.0.1` na compose.
@@ -60,7 +60,7 @@ responde diferente.
 
 ## Relação com a Central App
 
-Este app é um sistema **integrado** da Central App: não tem login próprio, e quem
+Este app é **integrado** à Central App: não tem login próprio, e quem
 diz quem é o usuário, e se pode entrar, é ela. O contrato é o `INTEGRACAO.md` da
 Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 

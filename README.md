@@ -18,7 +18,7 @@ a mês.
 ## Como rodar
 
 O `.env.example` já vem no **modo DEV**: três usuários fictícios para escolher, sem
-senha e sem nenhum outro sistema rodando. Para entrar com contas de verdade, ligue
+senha e sem nenhum outro app rodando. Para entrar com contas de verdade, ligue
 o [modo PROD](#modo-prod-login-pela-central). Ao iniciar, a API aplica as
 migrations sozinha.
 
@@ -85,7 +85,7 @@ endereço só, o do IP, inclusive neste computador:
 
 - no `.env` da Central: `LAN_HOST` e `OIDC_ISSUER=https://<IP>:8443`;
 - no `.env` daqui: `APP_URL=https://<IP>:8453` e `CENTRAL_ISSUER=https://<IP>:8443`;
-- na Central, em Administração → Sistemas → Editar: troque `http://localhost:8090` por
+- na Central, em Administração → Apps → Editar: troque `http://localhost:8090` por
   `https://<IP>:8453` na URL e nos três endereços do login único.
 
 ## Modo DEV e modo PROD
@@ -115,7 +115,7 @@ Quem faz o login é a [Central App](https://github.com/xrosflare/centralApp): el
 precisa estar rodando antes (no seu computador, em http://localhost:8080). Uma vez
 só, com uma conta de administrador dela:
 
-1. Em **Administração → Sistemas**, cadastre o Hábitos com a URL
+1. Em **Administração → Apps**, cadastre o Hábitos com a URL
    `http://localhost:8090`.
 2. Abra **Editar → Ligar login único**. Os endereços já vêm preenchidos; para
    usar também o Vite (opção 2), acrescente
@@ -137,7 +137,7 @@ Hábitos liberado pelo administrador.
 
 A sessão daqui depende da sessão da Central:
 
-- **Sair** encerra as duas e as dos outros sistemas abertos.
+- **Sair** encerra as duas e as dos outros apps abertos.
 - Sair na Central, ser desativado ou perder o acesso derruba a sessão daqui na
   hora, pelo aviso que a Central manda.
 - Se o aviso se perder, a conferência a cada 5 minutos encerra a sessão.

@@ -60,6 +60,12 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...required, [name]: '' })).toThrow(message);
   });
 
+  it('sem as credenciais, a mensagem diz onde achá-las na Central', () => {
+    expect(() => validateEnv({ ...required, CENTRAL_CLIENT_ID: '' })).toThrow(
+      'na Central, abra Administração > Apps > Editar',
+    );
+  });
+
   describe('APP_ENV', () => {
     const dev = { ...database, APP_URL: required.APP_URL, APP_ENV: 'DEV' };
 

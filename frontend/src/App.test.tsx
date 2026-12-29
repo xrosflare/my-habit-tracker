@@ -218,6 +218,7 @@ describe('Páginas fora do app', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'Você saiu' })).toBeVisible()
+    expect(screen.getByText(/na Central e nos outros apps que estavam abertos/)).toBeVisible()
     expect(screen.getByRole('link', { name: 'Entrar de novo' })).toHaveAttribute('href', loginTo('/'))
     expect(calls('GET')).toEqual([])
     expect(leaveFor).not.toHaveBeenCalled()

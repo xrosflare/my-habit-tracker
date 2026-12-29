@@ -45,14 +45,14 @@ const siteUrl = (name: string) =>
     );
   }, `${name} deve ser só o endereço, com https:// e sem barra no fim (http:// apenas em localhost)`);
 
-/** Vem da Central, na tela do login único deste sistema. */
+/** Vem da Central, na tela do login único deste app. */
 const centralCredential = (name: string) =>
   z
     .string({ error: `${name} é obrigatória` })
     .trim()
     .min(
       1,
-      `${name} é obrigatória: na Central, abra Administração > Sistemas > Editar > Ligar login único`,
+      `${name} é obrigatória: na Central, abra Administração > Apps > Editar > Ligar login único`,
     );
 
 /**
