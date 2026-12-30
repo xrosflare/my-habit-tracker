@@ -378,6 +378,47 @@ describe('Calendário', () => {
     expect(habitRow(/Academia/)).toHaveTextContent('2 de 3')
   })
 
+  it('conta quantas vezes cada hábito foi feito no mês corrente, do dia 1 ao último', async () => {
+    fakeServer({
+      habits: [GYM, READING],
+      checks: {
+        // 30 de novembro vem junto, por completar a primeira semana, mas é de outro mês.
+        [GYM.id]: ['2026-11-30', '2026-12-01', '2026-12-09', '2026-12-23'],
+        [READING.id]: ['2026-12-05'],
+      },
+    })
+    await openCalendar()
+
+    expect(habitRow(/Academia/)).toHaveTextContent('3 vezes em dezembro')
+    expect(habitRow(/Leitura/)).toHaveTextContent('1 vez em dezembro')
+  })
+
+  it('a contagem do mês sobe ao marcar e desce ao desmarcar', async () => {
+    fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-12-01'] } })
+    const user = await openCalendar()
+
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('2 vezes em dezembro'))
+
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('1 vez em dezembro'))
+  })
+
+  it('ao olhar um mês antigo, o painel continua contando o mês corrente inteiro', async () => {
+    fakeServer({
+      habits: [GYM],
+      // Dias 2 e 9 de dezembro ficam fora da folha de outubro e da semana de hoje.
+      checks: { [GYM.id]: ['2026-10-06', '2026-12-02', '2026-12-09', '2026-12-21'] },
+    })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await waitFor(() => expect(dayButton('6 de outubro')).toHaveAccessibleName(/Feito: Academia$/))
+
+    expect(habitRow(/Academia/)).toHaveTextContent('3 vezes em dezembro')
+  })
+
   it('marcar hoje completa a meta: a barra acende e o aviso verde comemora', async () => {
     const { calls } = fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-12-21', '2026-12-23'] } })
     const user = await openCalendar()

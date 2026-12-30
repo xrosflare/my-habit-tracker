@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { habitsApi } from '../api/client'
 import type { Habit, HabitCheck, HabitInput } from '../api/types'
-import { daysIn, formatDay, monthRange, weekOf, type DayRange } from '../lib/calendar'
+import { daysIn, formatDay, monthOf, monthRange, weekOf, type DayRange } from '../lib/calendar'
 import { useToast } from '../toast/context'
 import { failure } from '../toast/failure'
 
 const checkKey = (habitId: string, day: string) => `${habitId}|${day}`
 
-/**
- * O que buscar para mostrar o mês: ele inteiro, com as semanas das pontas
- * completas (para contar a meta delas), e a semana de hoje, se ficar de fora.
- */
-export function neededRanges(month: string, week: DayRange): DayRange[] {
-  const days = monthRange(month)
-  const shown = { from: weekOf(days.from).from, to: weekOf(days.to).to }
-  return week.from >= shown.from && week.to <= shown.to ? [shown] : [shown, week]
+/** O mês inteiro, com as semanas das pontas completas, para contar a meta delas. */
+function sheetRange(month: string): DayRange {
+  const { from, to } = monthRange(month)
+  return { from: weekOf(from).from, to: weekOf(to).to }
 }
 
 interface Loaded {
@@ -31,6 +27,8 @@ export interface HabitCalendar {
   isPending: (habitId: string, day: string) => boolean
   /** Dias feitos na semana (domingo a sábado) em que está o dia. */
   weekCount: (habitId: string, day: string) => number
+  /** Dias feitos no mês em que está o dia. */
+  monthCount: (habitId: string, day: string) => number
   /** Marca ou desmarca o dia. O resultado sai num aviso. */
   toggle: (habit: Habit, day: string) => Promise<void>
   /** Cria (sem `id`) ou altera um hábito. Rejeita se a API recusar. */
@@ -40,7 +38,7 @@ export interface HabitCalendar {
   retry: () => void
 }
 
-/** Hábitos e marcas do usuário para o mês mostrado e a semana de hoje. */
+/** Hábitos e marcas do usuário para o mês mostrado e o mês de hoje. */
 export function useHabitCalendar(month: string, today: string): HabitCalendar {
   const toast = useToast()
   const [data, setData] = useState<Loaded | null>(null)
@@ -51,14 +49,15 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
   // gravação pode ter vindo sem ela, e é refeita.
   const writes = useRef(0)
 
-  const { from: weekStart } = weekOf(today)
-  const key = `${month}|${weekStart}|${attempt}`
+  const currentMonth = monthOf(today)
+  const key = `${month}|${currentMonth}|${attempt}`
 
   useEffect(() => {
     let cancelled = false
 
     async function load() {
-      const ranges = neededRanges(month, weekOf(weekStart))
+      // O mês de hoje vem sempre: o painel conta a semana e o mês dele.
+      const ranges = [...new Set([month, currentMonth])].map(sheetRange)
       for (;;) {
         const before = writes.current
         const [habits, ...lists] = await Promise.all([
@@ -79,8 +78,10 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     return () => {
       cancelled = true
     }
-  }, [key, month, weekStart])
+  }, [key, month, currentMonth])
 
+  const status = data?.key === key ? 'ready' : failedKey === key ? 'error' : 'loading'
+  const habits = data?.habits ?? null
   const checks = data?.checks
 
   const isChecked = useCallback(
@@ -92,6 +93,12 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
 
   const weekCount = useCallback(
     (habitId: string, day: string) => daysIn(weekOf(day)).filter((item) => isChecked(habitId, item)).length,
+    [isChecked],
+  )
+
+  const monthCount = useCallback(
+    (habitId: string, day: string) =>
+      daysIn(monthRange(monthOf(day))).filter((item) => isChecked(habitId, item)).length,
     [isChecked],
   )
 
@@ -182,11 +189,8 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
 
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
 
-  const status = data?.key === key ? 'ready' : failedKey === key ? 'error' : 'loading'
-  const habits = data?.habits ?? null
-
   return useMemo(
-    () => ({ status, habits, isChecked, isPending, weekCount, toggle, save, remove, retry }),
-    [status, habits, isChecked, isPending, weekCount, toggle, save, remove, retry],
+    () => ({ status, habits, isChecked, isPending, weekCount, monthCount, toggle, save, remove, retry }),
+    [status, habits, isChecked, isPending, weekCount, monthCount, toggle, save, remove, retry],
   )
 }

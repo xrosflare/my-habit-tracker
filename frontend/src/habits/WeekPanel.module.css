@@ -98,3 +98,18 @@
   color: var(--ok-text);
   font-weight: 700;
 }
+
+/* O total do mês: o número na letra da folhinha, para ser visto de longe. */
+.tally {
+  display: block;
+  margin-top: 0.125rem;
+  line-height: 1.25;
+}
+
+.tallyNumber {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+}
