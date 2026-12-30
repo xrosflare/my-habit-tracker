@@ -91,6 +91,9 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 - "14ª vez em janeiro, 29ª desde o início" conta até aquele dia, com ele, a partir da
   primeira marca (não do cadastro). É conta do frontend: os dias do mês mais o total
   dos meses anteriores, de `/habits/history`.
+- A meta do mês (`src/habits/monthGoal.ts`) é a da semana × dias ÷ 7, arredondada. No
+  primeiro mês do hábito, os dias contam do começo dele: o cadastro ou a primeira
+  marca, o que vier antes. A porcentagem arredonda para baixo: 100% só com a meta batida.
 - O servidor não sabe o fuso da pessoa: aceita marcar até o dia seguinte em
   UTC. Quem bloqueia o futuro com exatidão é o frontend.
 
@@ -130,8 +133,12 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
   o nome em `HabitDialog.tsx`. Componentes usam só `var(--tint)`.
 - Imagem nova de hábito: `HABIT_ICONS` no backend (`habit.entity.ts`) e no
   frontend (`api/types.ts`), com o desenho (lucide) e o nome em
-  `src/habits/habitIcons.ts`. O banco guarda o que a imagem representa
-  (`water`), não o nome do desenho. Sem imagem (`null`), fica a inicial.
+  `src/habits/habitIcons.ts` e as frases de incentivo em `src/habits/cheers.ts`. O
+  banco guarda o que a imagem representa (`water`), não o nome do desenho. Sem imagem
+  (`null`), fica a inicial.
+- As frases de `cheers.ts` valem em qualquer dia do mês e para qualquer pessoa: sem
+  prazo, sem quantidade e sem supor o gênero. O que falta fica com `closing`, que nunca
+  promete uma meta que já não cabe no mês.
 - Toda ação passa por `toast.action` (`src/toast/`): espera âmbar depois de 1 s,
   verde ou vermelho no fim. Erro de formulário aparece ao lado do campo **e** no
   aviso. O botão em andamento fica desabilitado e diz o que faz ("Salvando…").

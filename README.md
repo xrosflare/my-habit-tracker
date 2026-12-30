@@ -161,6 +161,12 @@ O contrato completo está no `INTEGRACAO.md` da Central.
   janeiro, 29ª desde o início". No primeiro mês do hábito os dois números são iguais,
   e só o do mês aparece. Sem mouse, a mesma frase está na lista que abre ao tocar no
   dia.
+- Ao editar um hábito, a janela abre com o mês dele diante da **meta do mês** e uma
+  saudação. A meta é a da semana levada ao mês: 5 vezes por semana dão de 20 a 22. No
+  primeiro mês do hábito, ela conta só do dia em que ele começou.
+- A saudação muda em 30%, 60%, 90% e 100% da meta, e a frase segue a imagem do hábito
+  (treino, leitura, música…). Quando os 100% não cabem mais no mês, ela diz até onde
+  ainda dá para chegar.
 - A "Visão do ano" mostra, por hábito, a data de criação, as vezes em cada mês,
   no ano e no total. Marcar um dia de antes da criação também conta. As barras
   têm a mesma escala (31 dias) em todos os hábitos.

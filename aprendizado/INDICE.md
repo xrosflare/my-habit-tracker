@@ -11,6 +11,7 @@ naquela área. Como registrar uma nova: [README.md](README.md).
 
 - [Safari e cookie Secure no localhost](frontend-safari-cookie-secure-localhost.md): o WebKit não guarda a sessão em `http://localhost`; teste nele por HTTPS e não afrouxe o cookie.
 - [Textos colados em telas estreitas](frontend-textos-colados-telas-estreitas.md): em grade de colunas iguais, meça o texto contra a coluna e olhe a foto em 280 px; medir só rolagem não basta.
+- [Foco inicial esconde o topo da janela](frontend-foco-inicial-esconde-o-topo-da-janela.md): `data-autofocus` rola até o campo; com algo acima dele, confira a janela recém-aberta em 320 × 568.
 - [Trava de ida e volta no login](frontend-trava-de-ida-e-volta-no-login.md): para saber se a pessoa voltou da Central, use a marca no endereço (`#entrou`), não o tempo; percorra também os caminhos de quem desiste no meio.
 
 ## Testes e banco
