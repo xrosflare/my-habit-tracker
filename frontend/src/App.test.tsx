@@ -720,6 +720,100 @@ describe('Cadastro de hábito', () => {
   })
 })
 
+describe('Incentivo ao editar um hábito', () => {
+  /** Os `count` primeiros dias de dezembro. Com 3 por semana, a meta do mês é 13. */
+  const december = (count: number) =>
+    Array.from({ length: count }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
+  const cheer = () => screen.getByRole('region', { name: /, Ana!$/ })
+
+  async function openEdit(server: Parameters<typeof fakeServer>[0], name = 'Editar Academia') {
+    fakeServer(server)
+    const user = await openCalendar()
+    await user.click(screen.getByRole('button', { name }))
+    return user
+  }
+
+  it.each([
+    [3, '23%', 'Vamos lá, Ana!', /repetição por repetição/, 'Ainda dá para fechar dezembro com 9.'],
+    [7, '53%', 'Bom ritmo, Ana!', /Aquecimento feito/, 'Faltam 6 para a meta de dezembro.'],
+    [9, '69%', 'Agora é com tudo, Ana!', /última série/, 'Faltam 4 para os 100%, e dezembro ainda tem 6 dias. Dá tempo!'],
+    [12, '92%', 'Quase lá, Ana!', /repetição final/, 'Falta 1 para os 100%, e dezembro ainda tem 6 dias. Dá tempo!'],
+    [13, '100%', 'Meta do mês batida, Ana!', /Treino do mês completo/, 'Os 100% de dezembro são seus.'],
+  ])('com %i de 13 (%s), diz "%s"', async (count, percent, greeting, phrase, closing) => {
+    await openEdit({ habits: [GYM], checks: { [GYM.id]: december(count) } })
+
+    expect(within(cheer()).getByRole('heading', { name: greeting })).toBeVisible()
+    expect(cheer()).toHaveTextContent(`${count} de 13 vezes em dezembro ${percent}`)
+    expect(cheer()).toHaveTextContent(phrase)
+    expect(cheer()).toHaveTextContent(closing)
+    expect(cheer().querySelectorAll('[data-on="true"]')).toHaveLength(count)
+  })
+
+  it('abre com a saudação à vista: o foco só vai para o nome num hábito novo', async () => {
+    const user = await openEdit({ habits: [GYM] })
+    // No celular, o foco no nome rolava a janela e subia o teclado por cima da saudação.
+    expect(screen.getByLabelText('Qual é o hábito?')).not.toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+    expect(screen.getByLabelText('Qual é o hábito?')).toHaveFocus()
+  })
+
+  it('no primeiro mês, a meta conta do dia em que o hábito começou', async () => {
+    // Cadastrado no dia 22, mas com uma marca do dia 20: começou no dia 20.
+    await openEdit({
+      habits: [{ ...GYM, weeklyGoal: 7 }],
+      createdAt: { [GYM.id]: '2026-12-22T12:00:00.000Z' },
+      checks: { [GYM.id]: ['2026-12-20', '2026-12-22', '2026-12-23'] },
+    })
+
+    expect(cheer()).toHaveTextContent('3 de 12 vezes em dezembro, desde o dia 20')
+  })
+
+  it('com marcas de meses anteriores ao cadastro, vale o mês inteiro', async () => {
+    await openEdit({
+      habits: [GYM],
+      createdAt: { [GYM.id]: '2026-12-22T12:00:00.000Z' },
+      checks: { [GYM.id]: ['2026-11-30', '2026-12-23'] },
+    })
+
+    expect(cheer()).toHaveTextContent('1 de 13 vezes em dezembro 7%')
+  })
+
+  it('hábito criado agora: a meta conta de hoje', async () => {
+    const user = await openEdit({}, 'Novo hábito')
+    // Num hábito novo ainda não há o que contar.
+    expect(screen.queryByRole('region', { name: /, Ana!$/ })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Qual é o hábito?'), 'Violão')
+    await user.click(screen.getByRole('radio', { name: '7' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Violão' }))
+    expect(cheer()).toHaveTextContent('0 de 6 vezes em dezembro, desde o dia 26')
+    expect(cheer()).toHaveTextContent('Todo hábito começa pequeno.')
+  })
+
+  it('acompanha a meta e a imagem escolhidas na janela', async () => {
+    const user = await openEdit({ habits: [GYM], checks: { [GYM.id]: december(9) } })
+
+    await user.click(screen.getByRole('radio', { name: '2' }))
+    expect(cheer()).toHaveTextContent('9 de 9 vezes em dezembro 100%')
+    await user.click(screen.getByRole('radio', { name: 'Leitura' }))
+    expect(cheer()).toHaveTextContent('Mês lido de capa a capa.')
+  })
+
+  it('fala do mês de hoje, mesmo com o calendário em outro mês', async () => {
+    fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-10-06', ...december(7)] } })
+    const user = await openCalendar()
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await waitFor(() => expect(dayButton('6 de outubro')).toBeEnabled())
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    expect(cheer()).toHaveTextContent('7 de 13 vezes em dezembro')
+  })
+})
+
 describe('Visão do ano', () => {
   /** Abre o app direto na visão do ano e espera a folha carregar. */
   async function openYear(search = '') {

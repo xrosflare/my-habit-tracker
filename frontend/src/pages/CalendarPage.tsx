@@ -85,6 +85,7 @@ export function CalendarPage() {
       {dialog?.kind === 'habit' && (
         <HabitDialog
           habit={dialog.habit}
+          progress={dialog.habit && calendar.monthProgress(dialog.habit.id)}
           suggestedColor={suggestedColor}
           onSave={calendar.save}
           onRemove={calendar.remove}
