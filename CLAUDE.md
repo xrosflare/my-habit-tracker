@@ -88,6 +88,9 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 - O dia é o do calendário da pessoa, em texto `AAAA-MM-DD`, sem hora nem fuso.
   No frontend, só `toDay` (`src/lib/calendar.ts`) olha o relógio; as outras
   contas são com texto e UTC. Não use `new Date()` direto nas telas.
+- "14ª vez em janeiro, 29ª desde o início" conta até aquele dia, com ele, a partir da
+  primeira marca (não do cadastro). É conta do frontend: os dias do mês mais o total
+  dos meses anteriores, de `/habits/history`.
 - O servidor não sabe o fuso da pessoa: aceita marcar até o dia seguinte em
   UTC. Quem bloqueia o futuro com exatidão é o frontend.
 
@@ -107,7 +110,9 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
 - Chamadas à API passam por `src/api/client.ts`. Hábitos e marcas ficam em
   `src/habits/useHabitCalendar.ts`, que refaz a leitura que cruzou com uma
-  gravação (`writes`): não grave por fora dele.
+  gravação (`writes`): não grave por fora dele. Ele busca sempre o mês mostrado e o de
+  hoje. Enquanto o mês não carrega, `doneCount` devolve `null`: a dica sai sem número,
+  em vez de um número errado.
 - Sem sessão, ou com qualquer 401, o `AuthProvider` leva à Central
   (`src/auth/central.ts`), que tem a trava contra ida e volta sem fim. As páginas
   `/saiu`, `/nao-entrou` e `/entrar` (modo DEV) são públicas e ficam fora dele. Para sair do React, use

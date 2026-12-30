@@ -5,8 +5,8 @@
 Controle de hábitos com cara de folhinha de parede. A pessoa cadastra um
 hábito, escolhe uma imagem para ele, diz quantas vezes por semana pretende fazer
 e carimba no calendário os dias em que fez. O painel "Esta semana" mostra quanto
-falta para cada meta, e a "Visão do ano", quantas vezes cada hábito foi feito mês
-a mês.
+falta para cada meta e quantas vezes cada hábito já foi feito no mês, e a "Visão do
+ano", quantas vezes ele foi feito mês a mês.
 
 | Pasta       | O que é                                                          |
 | ----------- | ---------------------------------------------------------------- |
@@ -155,6 +155,12 @@ O contrato completo está no `INTEGRACAO.md` da Central.
   visão do ano. Sem imagem, o carimbo mostra a inicial do nome. O traço verde
   no canto quer dizer feito.
 - Dá para marcar hoje e dias passados; dias futuros ficam bloqueados.
+- O painel "Esta semana" conta as vezes no **mês corrente**, mesmo com o calendário
+  em outro mês.
+- Com o mouse no carimbo de um dia, a dica diz qual vez foi aquela: "14ª vez em
+  janeiro, 29ª desde o início". No primeiro mês do hábito os dois números são iguais,
+  e só o do mês aparece. Sem mouse, a mesma frase está na lista que abre ao tocar no
+  dia.
 - A "Visão do ano" mostra, por hábito, a data de criação, as vezes em cada mês,
   no ano e no total. Marcar um dia de antes da criação também conta. As barras
   têm a mesma escala (31 dias) em todos os hábitos.
