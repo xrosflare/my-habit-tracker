@@ -32,11 +32,14 @@ function tierOf(percent: number): Tier {
 
 /**
  * A meta da semana levada ao mês: 5 vezes por semana dão de 20 (fevereiro) a 22
- * (meses de 31 dias). No primeiro mês do hábito, conta só do começo dele em diante.
+ * (meses de 31 dias). No primeiro mês do hábito, conta só do começo dele em diante,
+ * mas nunca fica abaixo da meta da semana, enquanto ela couber nos dias que há: quem
+ * começa no dia 28 com 3 por semana tem de fazer 3, e não a proporção de 4 dias, 2.
  */
 export function monthGoal(weeklyGoal: number, { today, from, count, doneToday }: MonthProgress): MonthGoal {
   const { to } = monthRange(monthOf(today))
-  const target = Math.max(1, Math.round((weeklyGoal * daysIn({ from, to }).length) / 7))
+  const days = daysIn({ from, to }).length
+  const target = Math.max(Math.min(weeklyGoal, days), Math.round((weeklyGoal * days) / 7))
   const percent = Math.floor((count * 100) / target)
   return {
     target,

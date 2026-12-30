@@ -28,6 +28,21 @@ describe('A meta do mês', () => {
     expect(monthGoal(7, on('2026-12-29', 5, { from: '2026-12-25' }))).toMatchObject({ target: 7, percent: 71 })
   })
 
+  it.each([
+    // [vezes por semana, dia em que começou, meta até 31 de dezembro]
+    [3, 28, 3],
+    [5, 27, 5],
+    [6, 26, 6],
+    [3, 25, 3],
+    [5, 20, 9],
+  ])('%i por semana desde o dia %i: não fica abaixo da meta da semana', (weeklyGoal, start, target) => {
+    expect(monthGoal(weeklyGoal, on('2026-12-29', 0, { from: `2026-12-${start}` })).target).toBe(target)
+  })
+
+  it('com menos dias do que a meta da semana, vale fazer todos eles', () => {
+    expect(monthGoal(5, on('2026-12-30', 0, { from: '2026-12-29' })).target).toBe(3)
+  })
+
   it('nunca é zero, nem para quem começa no último dia', () => {
     expect(monthGoal(1, on('2026-12-31', 0, { from: '2026-12-31' })).target).toBe(1)
   })

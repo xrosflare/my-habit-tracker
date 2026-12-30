@@ -770,6 +770,18 @@ describe('Incentivo ao editar um hábito', () => {
     expect(cheer()).toHaveTextContent('3 de 12 vezes em dezembro, desde o dia 20')
   })
 
+  it('quem começou há dois dias, com 3 por semana, ainda não bateu a meta do mês', async () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 12))
+    await openEdit({
+      habits: [GYM],
+      createdAt: { [GYM.id]: '2026-12-29T12:00:00.000Z' },
+      checks: { [GYM.id]: ['2026-12-28', '2026-12-29'] },
+    })
+
+    expect(cheer()).toHaveTextContent('2 de 3 vezes em dezembro, desde o dia 28 66%')
+    expect(cheer()).toHaveTextContent('Falta 1 para os 100%, e dezembro ainda tem 2 dias. Dá tempo!')
+  })
+
   it('com marcas de meses anteriores ao cadastro, vale o mês inteiro', async () => {
     await openEdit({
       habits: [GYM],

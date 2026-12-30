@@ -93,7 +93,8 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
   dos meses anteriores, de `/habits/history`.
 - A meta do mês (`src/habits/monthGoal.ts`) é a da semana × dias ÷ 7, arredondada. No
   primeiro mês do hábito, os dias contam do começo dele: o cadastro ou a primeira
-  marca, o que vier antes. A porcentagem arredonda para baixo: 100% só com a meta batida.
+  marca, o que vier antes; a meta não fica abaixo da semanal, enquanto ela couber nesses
+  dias. A porcentagem arredonda para baixo: 100% só com a meta batida.
 - O servidor não sabe o fuso da pessoa: aceita marcar até o dia seguinte em
   UTC. Quem bloqueia o futuro com exatidão é o frontend.
 

@@ -163,7 +163,8 @@ O contrato completo está no `INTEGRACAO.md` da Central.
   dia.
 - Ao editar um hábito, a janela abre com o mês dele diante da **meta do mês** e uma
   saudação. A meta é a da semana levada ao mês: 5 vezes por semana dão de 20 a 22. No
-  primeiro mês do hábito, ela conta só do dia em que ele começou.
+  primeiro mês do hábito, ela conta só do dia em que ele começou, mas não fica abaixo
+  da meta da semana, enquanto ela couber nos dias que restam.
 - A saudação muda em 30%, 60%, 90% e 100% da meta, e a frase segue a imagem do hábito
   (treino, leitura, música…). Quando os 100% não cabem mais no mês, ela diz até onde
   ainda dá para chegar.
