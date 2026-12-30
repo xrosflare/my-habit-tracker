@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { habitsApi } from '../api/client'
 import type { Habit, HabitCheck, HabitHistory, HabitInput } from '../api/types'
-import { daysIn, formatDay, monthOf, monthRange, weekOf, type DayRange } from '../lib/calendar'
+import { dayOfInstant, daysIn, formatDay, monthOf, monthRange, weekOf, type DayRange } from '../lib/calendar'
 import { useToast } from '../toast/context'
 import { failure } from '../toast/failure'
 import type { DoneCount } from './doneCount'
+import type { MonthProgress } from './monthGoal'
+import { firstMonth } from './yearSummary'
 
 const checkKey = (habitId: string, day: string) => `${habitId}|${day}`
 
@@ -24,6 +26,13 @@ function countBefore(month: string, history: HabitHistory[]): ReadonlyMap<string
   )
 }
 
+/** O dia do cadastro ou, se há marcas em meses de antes dele, o primeiro dia da história. */
+function startOf(habit: HabitHistory): string {
+  const created = dayOfInstant(habit.createdAt)
+  const first = firstMonth(habit)
+  return first < monthOf(created) ? monthRange(first).from : created
+}
+
 interface Loaded {
   key: string
   habits: Habit[]
@@ -33,6 +42,8 @@ interface Loaded {
    * hoje, que vem depois: nenhuma marca feita aqui muda esta conta.
    */
   before: ReadonlyMap<string, number>
+  /** O dia em que cada hábito começou. */
+  startedOn: ReadonlyMap<string, string>
 }
 
 export interface HabitCalendar {
@@ -47,6 +58,8 @@ export interface HabitCalendar {
   monthCount: (habitId: string, day: string) => number
   /** Qual vez foi a daquele dia do mês mostrado; `null` se não foi feito ou se o mês não carregou. */
   doneCount: (habitId: string, day: string) => DoneCount | null
+  /** Como o hábito vai no mês de hoje, seja qual for o mês mostrado. */
+  monthProgress: (habitId: string) => MonthProgress
   /** Marca ou desmarca o dia. O resultado sai num aviso. */
   toggle: (habit: Habit, day: string) => Promise<void>
   /** Cria (sem `id`) ou altera um hábito. Rejeita se a API recusar. */
@@ -86,7 +99,13 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
         if (cancelled) return
         if (writes.current !== before) continue
         const checks = new Set(lists.flat().map(({ habitId, date }) => checkKey(habitId, date)))
-        setData({ key, habits, checks, before: countBefore(month, history) })
+        setData({
+          key,
+          habits,
+          checks,
+          before: countBefore(month, history),
+          startedOn: new Map(history.map((habit) => [habit.id, startOf(habit)])),
+        })
         return
       }
     }
@@ -131,6 +150,19 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
       return { inMonth, total: (before.get(habitId) ?? 0) + inMonth }
     },
     [before, isChecked],
+  )
+
+  const startedOn = data?.startedOn
+
+  const monthProgress = useCallback(
+    (habitId: string) => {
+      const days = daysIn({ from: monthRange(currentMonth).from, to: today })
+      // Marcar um dia de antes do cadastro adianta o começo.
+      const start = startedOn?.get(habitId) ?? today
+      const from = days.find((day) => day >= start || isChecked(habitId, day)) ?? today
+      return { today, from, count: monthCount(habitId, today), doneToday: isChecked(habitId, today) }
+    },
+    [currentMonth, isChecked, monthCount, startedOn, today],
   )
 
   /** Roda uma gravação e conta o começo e o fim dela em `writes`. */
@@ -197,10 +229,11 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
           const habits = id
             ? current.habits.map((habit) => (habit.id === id ? saved : habit))
             : [...current.habits, saved]
-          return { ...current, habits }
+          const startedOn = id ? current.startedOn : new Map(current.startedOn).set(saved.id, today)
+          return { ...current, habits, startedOn }
         })
       }),
-    [toast, write],
+    [toast, today, write],
   )
 
   const remove = useCallback(
@@ -221,7 +254,20 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
 
   return useMemo(
-    () => ({ status, habits, isChecked, isPending, weekCount, monthCount, doneCount, toggle, save, remove, retry }),
-    [status, habits, isChecked, isPending, weekCount, monthCount, doneCount, toggle, save, remove, retry],
+    () => ({
+      status,
+      habits,
+      isChecked,
+      isPending,
+      weekCount,
+      monthCount,
+      doneCount,
+      monthProgress,
+      toggle,
+      save,
+      remove,
+      retry,
+    }),
+    [status, habits, isChecked, isPending, weekCount, monthCount, doneCount, monthProgress, toggle, save, remove, retry],
   )
 }
