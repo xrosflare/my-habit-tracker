@@ -419,6 +419,23 @@ describe('Calendário', () => {
     expect(habitRow(/Academia/)).toHaveTextContent('3 vezes em dezembro')
   })
 
+  it('a lista do dia diz qual vez foi aquela, sem depender do mouse', async () => {
+    fakeServer({
+      habits: [GYM, READING],
+      checks: { [GYM.id]: ['2026-11-10', '2026-11-12', '2026-12-01', '2026-12-09', '2026-12-20'] },
+    })
+    const user = await openCalendar()
+
+    await user.click(dayButton('9 de dezembro'))
+    const row = (name: RegExp) => within(screen.getByRole('dialog')).getByRole('checkbox', { name })
+    expect(row(/Academia/)).toHaveTextContent('2ª vez em dezembro, 4ª desde o início')
+    // Não foi feito no dia: não há vez para contar.
+    expect(row(/Leitura/)).not.toHaveTextContent('vez em')
+
+    await user.click(row(/Leitura/))
+    await waitFor(() => expect(row(/Leitura/)).toHaveTextContent('1ª vez em dezembro'))
+  })
+
   it('marcar hoje completa a meta: a barra acende e o aviso verde comemora', async () => {
     const { calls } = fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-12-21', '2026-12-23'] } })
     const user = await openCalendar()

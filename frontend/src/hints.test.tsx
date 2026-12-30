@@ -246,16 +246,68 @@ describe('O que a dica diz', () => {
     await waitFor(() => expect(dayButton('9 de dezembro')).toHaveAttribute('title', '9 de dezembro: não carregou'))
   })
 
-  it('no dia, diz o que o clique abre; em cada carimbo, qual hábito foi feito', async () => {
+  it('no dia, diz o que o clique abre; em cada carimbo, qual hábito foi feito e qual vez foi aquela', async () => {
     fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-12-09'] } })
     await openCalendar()
 
     expect(dayButton('26 de dezembro')).toHaveAttribute('title', 'Hoje, 26 de dezembro: abrir para marcar os hábitos')
     const day = dayButton('9 de dezembro')
     expect(day).toHaveAttribute('title', '9 de dezembro: abrir para marcar os hábitos')
-    expect(within(day).getByTitle('“Academia” feito em 9 de dezembro')).toBeInTheDocument()
+    expect(within(day).getByTitle('“Academia”, 9 de dezembro: 1ª vez em dezembro')).toBeInTheDocument()
     // A dica do carimbo não entra no que o leitor de tela lê: o dia já diz o que foi feito.
     expect(day).toHaveAccessibleName('9 de dezembro, quarta-feira. Feito: Academia')
+  })
+
+  it('no carimbo, conta até aquele dia, não até hoje', async () => {
+    // Começou no dia 1 e, no dia 20, estava na 14ª vez.
+    const days = [1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 22, 24]
+    fakeServer({
+      habits: [GYM],
+      checks: { [GYM.id]: days.map((day) => `2026-12-${String(day).padStart(2, '0')}`) },
+    })
+    await openCalendar()
+
+    const stampOf = (day: string) => dayButton(day).querySelector('[data-filled]')
+    expect(stampOf('1 de')).toHaveAttribute('title', '“Academia”, 1 de dezembro: 1ª vez em dezembro')
+    expect(stampOf('20 de')).toHaveAttribute('title', '“Academia”, 20 de dezembro: 14ª vez em dezembro')
+    expect(stampOf('24 de')).toHaveAttribute('title', '“Academia”, 24 de dezembro: 16ª vez em dezembro')
+  })
+
+  it('no carimbo de um hábito que vem de outros meses, conta também desde o início', async () => {
+    fakeServer({
+      habits: [GYM],
+      checks: { [GYM.id]: ['2025-12-31', '2026-10-06', '2026-11-29', '2026-12-01', '2026-12-09'] },
+    })
+    const user = await openCalendar()
+
+    const stampOf = (day: string) => dayButton(day).querySelector('[data-filled]')
+    expect(stampOf('9 de')).toHaveAttribute(
+      'title',
+      '“Academia”, 9 de dezembro: 2ª vez em dezembro, 5ª desde o início',
+    )
+
+    // No mês anterior, a conta para nele: dezembro ainda não tinha acontecido.
+    await user.click(button('Mês anterior'))
+    await waitFor(() => expect(dayButton('29 de novembro')).toBeEnabled())
+    expect(stampOf('29 de')).toHaveAttribute(
+      'title',
+      '“Academia”, 29 de novembro: 1ª vez em novembro, 3ª desde o início',
+    )
+  })
+
+  it('no carimbo, não arrisca um número enquanto o mês não carregou', async () => {
+    // 29 de novembro já vem com a folha de dezembro; 3 de novembro, não.
+    const server = fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-11-03', '2026-11-29'] } })
+    const user = await openCalendar()
+    const { answer, release } = heldResponse()
+    server.state.answers = { 'GET /api/habits/checks': answer }
+
+    await user.click(button('Mês anterior'))
+    expect(dayButton('29 de novembro').querySelector('[data-filled]')).toHaveAttribute(
+      'title',
+      '“Academia” feito em 29 de novembro',
+    )
+    await act(async () => release(failure()))
   })
 
   it('no "+2" do dia, cita os hábitos que não couberam', async () => {
@@ -265,7 +317,7 @@ describe('O que a dica diz', () => {
 
     expect(within(dayButton('9 de dezembro')).getByText('+2')).toHaveAttribute(
       'title',
-      'Feitos também: “Hábito 5”, “Hábito 6”',
+      'Feitos também: “Hábito 5” (1ª vez em dezembro), “Hábito 6” (1ª vez em dezembro)',
     )
   })
 

@@ -2,6 +2,7 @@ import type { Habit } from '../api/types'
 import { Dialog } from '../components/Dialog'
 import { formatDay, formatWeekday } from '../lib/calendar'
 import { capitalize } from '../lib/text'
+import { describeDone } from './doneCount'
 import { StampButton } from './StampButton'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './HabitDialogs.module.css'
@@ -24,19 +25,26 @@ export function DayDialog({ day, habits, calendar, onClose, onNew }: DayDialogPr
             <p className={styles.body}>Cadastre um hábito para começar a marcar os dias.</p>
           ) : (
             <ul className={styles.habits}>
-              {habits.map((habit) => (
-                <li key={habit.id}>
-                  <StampButton
-                    habit={habit}
-                    checked={calendar.isChecked(habit.id, day)}
-                    pending={calendar.isPending(habit.id, day)}
-                    when={`em ${formatDay(day)}`}
-                    onToggle={() => void calendar.toggle(habit, day)}
-                  >
-                    {calendar.weekCount(habit.id, day)} de {habit.weeklyGoal} na semana
-                  </StampButton>
-                </li>
-              ))}
+              {habits.map((habit) => {
+                const count = calendar.doneCount(habit.id, day)
+                return (
+                  <li key={habit.id}>
+                    <StampButton
+                      habit={habit}
+                      checked={calendar.isChecked(habit.id, day)}
+                      pending={calendar.isPending(habit.id, day)}
+                      when={`em ${formatDay(day)}`}
+                      onToggle={() => void calendar.toggle(habit, day)}
+                    >
+                      <span className={styles.line}>
+                        {calendar.weekCount(habit.id, day)} de {habit.weeklyGoal} na semana
+                      </span>
+                      {/* O mesmo que a dica do carimbo no calendário, para quem não usa mouse. */}
+                      {count && <span className={styles.line}>{describeDone(count, day)}</span>}
+                    </StampButton>
+                  </li>
+                )
+              })}
             </ul>
           )}
           <div className={styles.footer}>
