@@ -5,8 +5,8 @@
 Controle de hábitos com cara de folhinha de parede. A pessoa cadastra um
 hábito, escolhe uma imagem para ele, diz quantas vezes por semana pretende fazer
 e carimba no calendário os dias em que fez. O painel "Esta semana" mostra quanto
-falta para cada meta, e a "Visão do ano", quantas vezes cada hábito foi feito mês
-a mês.
+falta para cada meta e quantas vezes cada hábito já foi feito no mês, e a "Visão do
+ano", quantas vezes ele foi feito mês a mês.
 
 | Pasta       | O que é                                                          |
 | ----------- | ---------------------------------------------------------------- |
@@ -18,7 +18,7 @@ a mês.
 ## Como rodar
 
 O `.env.example` já vem no **modo DEV**: três usuários fictícios para escolher, sem
-senha e sem nenhum outro sistema rodando. Para entrar com contas de verdade, ligue
+senha e sem nenhum outro app rodando. Para entrar com contas de verdade, ligue
 o [modo PROD](#modo-prod-login-pela-central). Ao iniciar, a API aplica as
 migrations sozinha.
 
@@ -47,6 +47,47 @@ npm run dev:frontend                   # em outro terminal: http://localhost:518
 No Safari, a entrada não funciona em `http://localhost`: ele só guarda o cookie da
 sessão com HTTPS. No computador, use Chrome, Edge ou Firefox.
 
+### Abrir em outro aparelho (rede local)
+
+Para usar o Hábitos no celular ou em outro computador da mesma rede, com tudo em
+containers (opção 1):
+
+1. Descubra o IP deste computador (no Windows, `ipconfig`, "Endereço IPv4"), ponha em
+   `LAN_HOST` no `.env` e rode `docker compose up -d`.
+2. No outro aparelho, abra `http://<IP>:8090/certificado.crt` e instale o
+   certificado. É uma vez por aparelho, e vale para todos os apps desta máquina:
+   - **iPhone e iPad** (pelo Safari): Ajustes → Perfil Baixado → Instalar, em até 8
+     minutos; depois Ajustes → Geral → Sobre → Certificados Confiáveis → ligue "Apps
+     locais".
+   - **Android:** Configurações → Segurança → Criptografia e credenciais → Instalar um
+     certificado → Certificado de CA. O caminho muda um pouco entre as marcas.
+   - **Windows:** abra o arquivo → Instalar Certificado → Usuário Atual → "Autoridades
+     de Certificação Raiz Confiáveis".
+3. Abra `https://<IP>:8453`. O endereço `http://<IP>:8090` leva a ele.
+
+Sem instalar o certificado, o navegador mostra um aviso e deixa continuar; o iPhone,
+porém, pode não tocar áudio e vídeo assim. O https é necessário: fora do `localhost`, o
+navegador só guarda a sessão nele.
+
+- **O IP mudou?** Troque o `LAN_HOST` e rode `docker compose up -d`. O certificado
+  instalado continua valendo. Para o IP não mudar, reserve-o no roteador.
+- **Quem alcança:** só a rede local, e só o site. O banco e a API direta atendem apenas
+  neste computador. Em `DEV` a entrada não tem senha: quem
+  estiver na rede também entra.
+- **O certificado** só vale para `localhost` e endereços de rede doméstica: não serve
+  para se passar por um site da internet. Fica em `~/.local-https`; não compartilhe a
+  subpasta `private`. Se ela for apagada, nasce outro, e os aparelhos precisam instalar
+  de novo.
+- O Vite (porta 5183) continua só neste computador.
+
+Em `PROD`, a Central também precisa estar aberta à rede, e cada app passa a ter um
+endereço só, o do IP, inclusive neste computador:
+
+- no `.env` da Central: `LAN_HOST` e `OIDC_ISSUER=https://<IP>:8443`;
+- no `.env` daqui: `APP_URL=https://<IP>:8453` e `CENTRAL_ISSUER=https://<IP>:8443`;
+- na Central, em Administração → Apps → Editar: troque `http://localhost:8090` por
+  `https://<IP>:8453` na URL e nos três endereços do login único.
+
 ## Modo DEV e modo PROD
 
 A variável `APP_ENV` diz quem valida os usuários:
@@ -66,7 +107,7 @@ de um modo não vale no outro. No modo DEV, o cabeçalho mostra "Modo DEV" com u
 luz âmbar.
 
 Para o modo DEV nunca abrir um servidor de verdade, a API não sobe com ele quando
-`NODE_ENV=production` ou quando `APP_URL` não é o localhost.
+`NODE_ENV=production` ou quando `APP_URL` não é o localhost nem um endereço da rede local.
 
 ### Modo PROD: login pela Central
 
@@ -74,7 +115,7 @@ Quem faz o login é a [Central App](https://github.com/xrosflare/centralApp): el
 precisa estar rodando antes (no seu computador, em http://localhost:8080). Uma vez
 só, com uma conta de administrador dela:
 
-1. Em **Administração → Sistemas**, cadastre o Hábitos com a URL
+1. Em **Administração → Apps**, cadastre o Hábitos com a URL
    `http://localhost:8090`.
 2. Abra **Editar → Ligar login único**. Os endereços já vêm preenchidos; para
    usar também o Vite (opção 2), acrescente
@@ -96,7 +137,7 @@ Hábitos liberado pelo administrador.
 
 A sessão daqui depende da sessão da Central:
 
-- **Sair** encerra as duas e as dos outros sistemas abertos.
+- **Sair** encerra as duas e as dos outros apps abertos.
 - Sair na Central, ser desativado ou perder o acesso derruba a sessão daqui na
   hora, pelo aviso que a Central manda.
 - Se o aviso se perder, a conferência a cada 5 minutos encerra a sessão.
@@ -114,6 +155,19 @@ O contrato completo está no `INTEGRACAO.md` da Central.
   visão do ano. Sem imagem, o carimbo mostra a inicial do nome. O traço verde
   no canto quer dizer feito.
 - Dá para marcar hoje e dias passados; dias futuros ficam bloqueados.
+- O painel "Esta semana" conta as vezes no **mês corrente**, mesmo com o calendário
+  em outro mês.
+- Com o mouse no carimbo de um dia, a dica diz qual vez foi aquela: "14ª vez em
+  janeiro, 29ª desde o início". No primeiro mês do hábito os dois números são iguais,
+  e só o do mês aparece. Sem mouse, a mesma frase está na lista que abre ao tocar no
+  dia.
+- Ao editar um hábito, a janela abre com o mês dele diante da **meta do mês** e uma
+  saudação. A meta é a da semana levada ao mês: 5 vezes por semana dão de 20 a 22. No
+  primeiro mês do hábito, ela conta só do dia em que ele começou, mas não fica abaixo
+  da meta da semana, enquanto ela couber nos dias que restam.
+- A saudação muda em 30%, 60%, 90% e 100% da meta, e a frase segue a imagem do hábito
+  (treino, leitura, música…). Quando os 100% não cabem mais no mês, ela diz até onde
+  ainda dá para chegar.
 - A "Visão do ano" mostra, por hábito, a data de criação, as vezes em cada mês,
   no ano e no total. Marcar um dia de antes da criação também conta. As barras
   têm a mesma escala (31 dias) em todos os hábitos.

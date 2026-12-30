@@ -23,7 +23,7 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
     if (!(await leave())) setLeaving(false)
   }
 
-  let leaveHint = 'Encerrar a sessão aqui, na Central e nos outros sistemas'
+  let leaveHint = 'Encerrar a sessão aqui, na Central e nos outros apps'
   if (user.dev) leaveHint = 'Encerrar a sessão e escolher outro usuário'
   if (leaving) leaveHint = 'Espere: a sessão está sendo encerrada'
 
@@ -44,7 +44,7 @@ export function AppShell({ user, children }: { user: User; children: ReactNode }
               Modo DEV
             </span>
           ) : (
-            <a href={CENTRAL_URL} className={styles.action} title="Abrir o portal da Central, com os seus sistemas">
+            <a href={CENTRAL_URL} className={styles.action} title="Abrir o portal da Central, com os seus apps">
               Voltar para a Central
             </a>
           )}

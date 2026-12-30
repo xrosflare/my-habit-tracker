@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
+import { localCaTrust } from '../config/local-ca.js';
 import { CentralClient } from './central.client.js';
 import { CENTRAL_FETCH, centralFetch } from './central.fetch.js';
 
@@ -12,7 +13,10 @@ import { CENTRAL_FETCH, centralFetch } from './central.fetch.js';
       provide: CENTRAL_FETCH,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) =>
-        centralFetch(config.get('LOCALHOST_GATEWAY', { infer: true })),
+        centralFetch(
+          config.get('LOCALHOST_GATEWAY', { infer: true }),
+          localCaTrust(config.get('LAN_CA_FILE', { infer: true })),
+        ),
     },
     CentralClient,
   ],

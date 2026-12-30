@@ -1,5 +1,5 @@
 import type { Habit } from '../api/types'
-import { formatRange, weekOf } from '../lib/calendar'
+import { formatMonth, formatRange, monthOf, weekOf } from '../lib/calendar'
 import { StampButton } from './StampButton'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './WeekPanel.module.css'
@@ -12,7 +12,7 @@ interface WeekPanelProps {
   onEdit: (habit: Habit) => void
 }
 
-/** A semana de hoje: quanto falta para a meta de cada hábito, e o carimbo de hoje. */
+/** A semana de hoje: quanto falta para a meta de cada hábito, quantas vezes ele foi feito no mês, e o carimbo de hoje. */
 export function WeekPanel({ habits, today, calendar, onNew, onEdit }: WeekPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="semana">
@@ -42,6 +42,7 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit }: WeekPanelP
                     onToggle={() => void calendar.toggle(habit, today)}
                   >
                     <Progress count={calendar.weekCount(habit.id, today)} goal={habit.weeklyGoal} />
+                    <MonthTally count={calendar.monthCount(habit.id, today)} month={monthOf(today)} />
                   </StampButton>
                   <button
                     type="button"
@@ -84,6 +85,15 @@ function Progress({ count, goal }: { count: number; goal: number }) {
         {count} de {goal}
         {reached && ', meta batida'}
       </span>
+    </span>
+  )
+}
+
+/** Quantas vezes no mês corrente. O número é grande, como o de um dia da folhinha. */
+function MonthTally({ count, month }: { count: number; month: string }) {
+  return (
+    <span className={styles.tally}>
+      <span className={styles.tallyNumber}>{count}</span> {count === 1 ? 'vez' : 'vezes'} em {formatMonth(month)}
     </span>
   )
 }

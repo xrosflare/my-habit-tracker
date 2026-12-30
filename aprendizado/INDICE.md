@@ -11,12 +11,17 @@ naquela área. Como registrar uma nova: [README.md](README.md).
 
 - [Safari e cookie Secure no localhost](frontend-safari-cookie-secure-localhost.md): o WebKit não guarda a sessão em `http://localhost`; teste nele por HTTPS e não afrouxe o cookie.
 - [Textos colados em telas estreitas](frontend-textos-colados-telas-estreitas.md): em grade de colunas iguais, meça o texto contra a coluna e olhe a foto em 280 px; medir só rolagem não basta.
+- [Foco inicial esconde o topo da janela](frontend-foco-inicial-esconde-o-topo-da-janela.md): `data-autofocus` rola até o campo; com algo acima dele, confira a janela recém-aberta em 320 × 568.
+- [Proporção em trecho curto](frontend-proporcao-em-trecho-curto.md): meta proporcional arredondada cai abaixo da meta da semana quando restam poucos dias; teste a conta com 1 a 6 dias, não só com o mês cheio.
 - [Trava de ida e volta no login](frontend-trava-de-ida-e-volta-no-login.md): para saber se a pessoa voltou da Central, use a marca no endereço (`#entrou`), não o tempo; percorra também os caminhos de quem desiste no meio.
 
 ## Testes e banco
 
 - [e2e em paralelo no mesmo banco](testes-e2e-paralelo-mesmo-banco.md): arquivos que dividem o banco rodam um por vez; o mesmo commit verde numa branch e vermelho em outra é interferência entre testes, não azar.
+- [Espera frouxa no roteiro de navegador](testes-espera-frouxa-no-roteiro-de-navegador.md): espere por algo que só existe depois da ação, no próprio item; falha intermitente se confirma atrasando a API, não repetindo.
 
 ## Git e ferramentas
 
 - [Teste de fumaça antes do CI](ferramentas-teste-de-fumaca-antes-do-ci.md): mudou o passo do Docker no `ci.yml`, rode o trecho aqui com as variáveis do job antes de enviar; no CI não há Central no ar.
+- [`curl` do Windows e certificado próprio](ferramentas-curl-do-windows-certificado-proprio.md): no Git Bash, teste o https da rede local com `--ssl-no-revoke`; certificados se comparam pela impressão digital, não pelo texto.
+- [`patch` entre projetos](ferramentas-patch-entre-projetos.md): use `-F0`; com tolerância, o trecho pode cair em outro lugar e ainda passar nos tipos e no lint.

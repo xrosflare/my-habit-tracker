@@ -41,14 +41,26 @@ responde diferente.
   Mexeu em login, sessão ou saída? Confira também em `PROD`, com a Central no ar.
   No resumo, diga em que modo os `.env` ficaram.
 - Três travas que não podem cair: sem a variável vale `PROD`; `DEV` não sobe com
-  `NODE_ENV=production` nem com `APP_URL` fora do localhost; a sessão de um modo não
+  `NODE_ENV=production` nem com `APP_URL` ou `LAN_HOST` público; a sessão de um modo não
   vale no outro (`SessionAuth`).
 - Em `PROD` as rotas `/auth/dev/*` não existem (`DevLoginModule` nem é carregado).
   O que for só de desenvolvimento entra nesse módulo.
 
+## Rede local (`LAN_HOST`)
+
+- Com `LAN_HOST` no `.env` da raiz, o nginx atende também em `https://<LAN_HOST>:8453`,
+  para abrir o app em outro aparelho. Passo a passo no README, "Abrir em outro aparelho".
+- `frontend/lan-https.sh` cria o certificado quando o container sobe. O arquivo é igual na
+  Central, no Hábitos e no Minha Coleção: mudou aqui, mude nos três.
+- O certificado raiz vale só para `localhost` e redes domésticas (`nameConstraints`), e a
+  chave dele nunca chega ao backend, que recebe apenas a pasta `public`.
+- Na rede aparece só o site: banco e API ficam presos a `127.0.0.1` na compose.
+- Não troque o `$host` do nginx por `$http_host`: sem a porta, a proteção contra CSRF
+  recusa um site que aponte o próprio nome para este computador.
+
 ## Relação com a Central App
 
-Este app é um sistema **integrado** da Central App: não tem login próprio, e quem
+Este app é **integrado** à Central App: não tem login próprio, e quem
 diz quem é o usuário, e se pode entrar, é ela. O contrato é o `INTEGRACAO.md` da
 Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
@@ -64,7 +76,7 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 - Central recusou a renovação: a sessão acaba (401). Central não respondeu: 503,
   sem encerrar nada e sem deixar passar.
 - Portas e nomes são a faixa 1 do `INTEGRACAO.md` da Central: 8090 (site), 3010
-  (API), 5442 (PostgreSQL), 5183 (Vite) e prefixo `habits`. Nunca use as portas
+  (API), 5442 (PostgreSQL), 5183 (Vite), 8453 (https na rede local) e prefixo `habits`. Nunca use as portas
   da Central (8080, 3000, 5432, 5173).
 
 ## Regras do domínio
@@ -76,6 +88,13 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 - O dia é o do calendário da pessoa, em texto `AAAA-MM-DD`, sem hora nem fuso.
   No frontend, só `toDay` (`src/lib/calendar.ts`) olha o relógio; as outras
   contas são com texto e UTC. Não use `new Date()` direto nas telas.
+- "14ª vez em janeiro, 29ª desde o início" conta até aquele dia, com ele, a partir da
+  primeira marca (não do cadastro). É conta do frontend: os dias do mês mais o total
+  dos meses anteriores, de `/habits/history`.
+- A meta do mês (`src/habits/monthGoal.ts`) é a da semana × dias ÷ 7, arredondada. No
+  primeiro mês do hábito, os dias contam do começo dele: o cadastro ou a primeira
+  marca, o que vier antes; a meta não fica abaixo da semanal, enquanto ela couber nesses
+  dias. A porcentagem arredonda para baixo: 100% só com a meta batida.
 - O servidor não sabe o fuso da pessoa: aceita marcar até o dia seguinte em
   UTC. Quem bloqueia o futuro com exatidão é o frontend.
 
@@ -95,7 +114,9 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
 - Chamadas à API passam por `src/api/client.ts`. Hábitos e marcas ficam em
   `src/habits/useHabitCalendar.ts`, que refaz a leitura que cruzou com uma
-  gravação (`writes`): não grave por fora dele.
+  gravação (`writes`): não grave por fora dele. Ele busca sempre o mês mostrado e o de
+  hoje. Enquanto o mês não carrega, `doneCount` devolve `null`: a dica sai sem número,
+  em vez de um número errado.
 - Sem sessão, ou com qualquer 401, o `AuthProvider` leva à Central
   (`src/auth/central.ts`), que tem a trava contra ida e volta sem fim. As páginas
   `/saiu`, `/nao-entrou` e `/entrar` (modo DEV) são públicas e ficam fora dele. Para sair do React, use
@@ -113,8 +134,12 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
   o nome em `HabitDialog.tsx`. Componentes usam só `var(--tint)`.
 - Imagem nova de hábito: `HABIT_ICONS` no backend (`habit.entity.ts`) e no
   frontend (`api/types.ts`), com o desenho (lucide) e o nome em
-  `src/habits/habitIcons.ts`. O banco guarda o que a imagem representa
-  (`water`), não o nome do desenho. Sem imagem (`null`), fica a inicial.
+  `src/habits/habitIcons.ts` e as frases de incentivo em `src/habits/cheers.ts`. O
+  banco guarda o que a imagem representa (`water`), não o nome do desenho. Sem imagem
+  (`null`), fica a inicial.
+- As frases de `cheers.ts` valem em qualquer dia do mês e para qualquer pessoa: sem
+  prazo, sem quantidade e sem supor o gênero. O que falta fica com `closing`, que nunca
+  promete uma meta que já não cabe no mês.
 - Toda ação passa por `toast.action` (`src/toast/`): espera âmbar depois de 1 s,
   verde ou vermelho no fim. Erro de formulário aparece ao lado do campo **e** no
   aviso. O botão em andamento fica desabilitado e diz o que faz ("Salvando…").

@@ -12,6 +12,7 @@ import {
   monthRange,
   weekdayOf,
 } from '../lib/calendar'
+import { describeDone, type DoneCount } from './doneCount'
 import { Stamp } from './Stamp'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './MonthSheet.module.css'
@@ -95,7 +96,9 @@ export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }:
               day={day}
               isToday={day === today}
               blocked={day > today ? 'ainda não chegou' : NOT_READY[calendar.status]}
-              done={(calendar.habits ?? []).filter((habit) => calendar.isChecked(habit.id, day))}
+              done={(calendar.habits ?? [])
+                .filter((habit) => calendar.isChecked(habit.id, day))
+                .map((habit) => ({ habit, count: calendar.doneCount(habit.id, day) }))}
               onOpen={() => onOpenDay(day)}
             />
           </li>
@@ -111,19 +114,25 @@ function Blanks({ count }: { count: number }) {
   return Array.from({ length: count }, (_, index) => <li key={index} aria-hidden="true" />)
 }
 
+interface DoneHabit {
+  habit: Habit
+  /** Qual vez foi aquela; `null` enquanto o mês não carregou. */
+  count: DoneCount | null
+}
+
 interface DayProps {
   day: string
   isToday: boolean
   /** Por que o dia não abre; `null` se abre. */
   blocked: string | null
-  done: Habit[]
+  done: DoneHabit[]
   onOpen: () => void
 }
 
 function Day({ day, isToday, blocked, done, onOpen }: DayProps) {
   const shown = done.length > MAX_STAMPS ? done.slice(0, MAX_STAMPS - 1) : done
   const hidden = done.slice(shown.length)
-  const summary = done.length > 0 ? `Feito: ${done.map((habit) => habit.name).join(', ')}` : 'Nada marcado'
+  const summary = done.length > 0 ? `Feito: ${done.map(({ habit }) => habit.name).join(', ')}` : 'Nada marcado'
 
   return (
     <button
@@ -141,20 +150,26 @@ function Day({ day, isToday, blocked, done, onOpen }: DayProps) {
       </span>
       {done.length > 0 && (
         <span className={styles.stamps}>
-          {shown.map((habit) => (
+          {shown.map(({ habit, count }) => (
             <Stamp
               key={habit.id}
               name={habit.name}
               color={habit.color}
               icon={habit.icon}
               done
-              title={`“${habit.name}” feito em ${formatDay(day)}`}
+              title={
+                count
+                  ? `“${habit.name}”, ${formatDay(day)}: ${describeDone(count, day)}`
+                  : `“${habit.name}” feito em ${formatDay(day)}`
+              }
             />
           ))}
           {hidden.length > 0 && (
             <span
               className={styles.more}
-              title={`Feitos também: ${hidden.map((habit) => `“${habit.name}”`).join(', ')}`}
+              title={`Feitos também: ${hidden
+                .map(({ habit, count }) => `“${habit.name}”${count ? ` (${describeDone(count, day)})` : ''}`)
+                .join(', ')}`}
             >
               +{hidden.length}
             </span>

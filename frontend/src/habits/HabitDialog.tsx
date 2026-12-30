@@ -5,6 +5,8 @@ import { Dialog } from '../components/Dialog'
 import { initialOf } from '../lib/text'
 import { useToast } from '../toast/context'
 import { HABIT_ICON_ART } from './habitIcons'
+import { MonthCheer } from './MonthCheer'
+import type { MonthProgress } from './monthGoal'
 import { Stamp } from './Stamp'
 import styles from './HabitDialogs.module.css'
 
@@ -32,6 +34,8 @@ function goalText(goal: number): string {
 interface HabitDialogProps {
   /** O hábito a editar; sem ele, cria um novo. */
   habit?: Habit
+  /** Como o hábito vai no mês; sem ele (hábito novo), não há saudação. */
+  progress?: MonthProgress
   /** Cor sugerida para um hábito novo. */
   suggestedColor: HabitColor
   onSave: (input: HabitInput, id?: string) => Promise<void>
@@ -39,7 +43,7 @@ interface HabitDialogProps {
   onClose: () => void
 }
 
-export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }: HabitDialogProps) {
+export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove, onClose }: HabitDialogProps) {
   const toast = useToast()
   const [name, setName] = useState(habit?.name ?? '')
   const [weeklyGoal, setWeeklyGoal] = useState(habit?.weeklyGoal ?? 3)
@@ -89,6 +93,8 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
       {(close) => (
         <form className={styles.form} noValidate onSubmit={(event) => void handleSubmit(event, close)}>
           <div className={styles.body}>
+            {progress && <MonthCheer progress={progress} weeklyGoal={weeklyGoal} icon={icon} />}
+
             <div className={styles.field}>
               <label htmlFor={`${id}-name`}>Qual é o hábito?</label>
               <input
@@ -98,7 +104,8 @@ export function HabitDialog({ habit, suggestedColor, onSave, onRemove, onClose }
                 maxLength={NAME_LIMIT}
                 autoComplete="off"
                 placeholder="Academia, leitura, violão…"
-                data-autofocus
+                // Ao editar, o foco no nome rolaria a saudação para fora da vista no celular.
+                data-autofocus={habit ? undefined : true}
                 aria-invalid={error !== null}
                 aria-describedby={error ? `${id}-error ${id}-help` : `${id}-help`}
                 onChange={(event) => setName(event.target.value)}

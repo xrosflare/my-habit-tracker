@@ -19,7 +19,7 @@ export interface YearSummary {
 const sum = (months: { count: number }[]) => months.reduce((total, { count }) => total + count, 0)
 
 /** O primeiro mês da história: o do cadastro ou, se a pessoa marcou dias de antes, o da primeira marca. */
-function firstMonth(habit: HabitHistory): string {
+export function firstMonth(habit: HabitHistory): string {
   const created = monthOf(dayOfInstant(habit.createdAt))
   return habit.months.reduce((first, { month }) => (month < first ? month : first), created)
 }

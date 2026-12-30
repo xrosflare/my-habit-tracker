@@ -22,6 +22,10 @@
   list-style: none;
 }
 
+.line {
+  display: block;
+}
+
 .field {
   display: grid;
   gap: 0.5rem;

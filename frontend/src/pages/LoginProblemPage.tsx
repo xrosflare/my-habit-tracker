@@ -25,7 +25,7 @@ export function LoginProblemPage() {
       </a>
       <a
         className="button button-outline"
-        title="Abrir o portal da Central, com os seus sistemas"
+        title="Abrir o portal da Central, com os seus apps"
         href={CENTRAL_URL}
       >
         Voltar para a Central

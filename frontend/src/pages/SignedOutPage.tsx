@@ -8,7 +8,7 @@ export function SignedOutPage() {
 
   return (
     <DayLeaf title="Você saiu" lamp="ok">
-      <p>A sessão terminou aqui, na Central e nos outros sistemas que estavam abertos.</p>
+      <p>A sessão terminou aqui, na Central e nos outros apps que estavam abertos.</p>
       <a className="button button-primary" title="Abrir o login para usar o app de novo" href={loginUrl()}>
         Entrar de novo
       </a>

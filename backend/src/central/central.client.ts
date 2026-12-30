@@ -103,7 +103,7 @@ export class CentralClient {
       throw this.down(`a renovação respondeu ${response.status}`);
     }
     if (refusal.data.error !== 'invalid_grant') {
-      // Não é a pessoa, é o cadastro: segredo trocado, sistema desativado…
+      // Não é a pessoa, é o cadastro: segredo trocado, app desativado…
       this.logger.warn(
         `A Central recusou esta aplicação: ${refusal.data.error}`,
       );
