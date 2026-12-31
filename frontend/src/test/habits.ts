@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, User } from '../api/types'
+import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, SwapChoice, User } from '../api/types'
 import { json } from './api'
 
 export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana', dev: false }
@@ -57,7 +57,7 @@ export function fakeServer({
   const noContent = () => new Response(null, { status: 204 })
 
   function respond(method: string, url: URL, body: unknown): Response {
-    const [, , area, id, kind, date] = url.pathname.split('/')
+    const [, , area, id, kind, date, detail] = url.pathname.split('/')
     const route = `${method} ${url.pathname}`
 
     if (route === 'POST /api/auth/logout') {
@@ -97,11 +97,29 @@ export function fakeServer({
       return json(200, state.checks.filter((check) => check.date >= from && check.date <= to))
     }
     if (route === 'GET /api/habits/excuses') return json(200, state.excuses)
+    if (detail === 'swaps') {
+      const { dates, activity, otherHabitId } = body as { dates: string[] } & SwapChoice
+      const name = state.habits.find((habit) => habit.id === otherHabitId)?.name ?? activity
+      const excuse = state.excuses.find((item) => item.id === date)!
+      const swaps = excuse.swaps.filter((swap) => !dates.includes(swap.date))
+      if (name) swaps.push(...dates.map((day) => ({ date: day, activity: name, otherHabitId: otherHabitId ?? null })))
+      if (otherHabitId) state.checks.push(...dates.map((day) => ({ habitId: otherHabitId, date: day })))
+      const changed = { ...excuse, swaps: swaps.sort((a, b) => a.date.localeCompare(b.date)) }
+      state.excuses = state.excuses.map((item) => (item === excuse ? changed : item))
+      return json(200, changed)
+    }
     if (kind === 'excuses') {
+      const swaps = state.excuses.find((excuse) => excuse.id === date)?.swaps ?? []
       const kept = state.excuses.filter((excuse) => excuse.id !== date)
       state.excuses = kept
       if (method === 'DELETE') return noContent()
-      const excuse = { id: date ?? `e-${kept.length + 1}`, habitId: id, ...(body as ExcuseInput) }
+      const input = body as ExcuseInput
+      const excuse = {
+        id: date ?? `e-${kept.length + 1}`,
+        habitId: id,
+        ...input,
+        swaps: swaps.filter((swap) => input.from <= swap.date && swap.date <= input.to),
+      }
       state.excuses = [...kept, excuse].sort((a, b) => a.from.localeCompare(b.from))
       return json(date ? 200 : 201, excuse)
     }

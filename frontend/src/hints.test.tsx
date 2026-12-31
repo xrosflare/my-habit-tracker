@@ -44,6 +44,7 @@ const excused = ({ id }: Habit, day = TODAY): HabitExcuse => ({
   reason: 'Treino suspenso',
   from: day,
   to: day,
+  swaps: [],
 })
 
 describe('Toda tela tem dica no que não se explica sozinho', () => {
@@ -377,7 +378,11 @@ describe('O que a dica diz', () => {
       checks: Object.fromEntries(habits.slice(0, 6).map(({ id }) => [id, ['2026-12-09']])),
       excuses: [
         excused(habits[0], '2026-12-08'),
-        ...habits.slice(6).map((habit) => excused(habit, '2026-12-09')),
+        excused(habits[6], '2026-12-09'),
+        {
+          ...excused(habits[7], '2026-12-09'),
+          swaps: [{ date: '2026-12-09', activity: 'Corrida', otherHabitId: null }],
+        },
       ],
     })
     await openCalendar()
@@ -388,7 +393,7 @@ describe('O que a dica diz', () => {
     )
     expect(within(dayButton('9 de dezembro')).getByText('+3')).toHaveAttribute(
       'title',
-      'Feitos também: “H5” (1ª vez em dezembro). Justificados: “H6”, “H7”',
+      'Feitos também: “H5” (1ª vez em dezembro). Justificados: “H6”, “H7” (trocado por Corrida)',
     )
   })
 
@@ -404,6 +409,51 @@ describe('O que a dica diz', () => {
       'title',
       '“Academia” está justificado hoje: 26 de dezembro. Abra para ver ou mudar',
     )
+  })
+
+  it('na troca: o botão, o sinal do dia e a janela', async () => {
+    const swaps = [{ date: '2026-12-25', activity: 'Corrida', otherHabitId: null }]
+    fakeServer({ habits: [GYM, READING], excuses: [{ ...excused(GYM), from: '2026-12-25', swaps }] })
+    const user = await openCalendar()
+
+    expect(within(dayButton('25 de dezembro')).getByTestId('trocado').parentElement).toHaveAttribute(
+      'title',
+      '“Academia”, 25 de dezembro: trocado por Corrida. Treino suspenso',
+    )
+    expect(button(/^Trocou por algo/)).toHaveAttribute('title', 'Dizer o que você fez no lugar de “Academia” hoje')
+
+    await user.click(dayButton('25 de dezembro'))
+    const list = screen.getByRole('dialog')
+    expect(hintProblems(list)).toEqual([])
+    await user.click(within(list).getByRole('button', { name: /^Trocado por Corrida/ }))
+
+    const swap = screen.getAllByRole('dialog')[1]
+    expect(hintProblems(swap)).toEqual([])
+    expect(within(swap).getByLabelText('25/12').closest('label')).toHaveAttribute(
+      'title',
+      '25 de dezembro: já trocado por Corrida',
+    )
+    expect(within(swap).getByRole('button', { name: 'Não troquei por nada' })).toHaveAttribute(
+      'title',
+      'Desfazer a troca. A justificativa continua',
+    )
+  })
+
+  it('na troca sendo salva, o motivo de cada botão bloqueado', async () => {
+    const { answer, release } = heldResponse()
+    fakeServer({
+      habits: [GYM],
+      excuses: [excused(GYM)],
+      answers: { [`PUT /api/habits/${GYM.id}/excuses/e-${GYM.id}/swaps`]: answer },
+    })
+    const user = await openCalendar()
+    await user.click(button(/^Trocou por algo/))
+    await user.click(screen.getByLabelText('Pular corda'))
+    await user.click(button('Salvar troca'))
+
+    expect(button('Salvando…')).toHaveAttribute('title', 'Espere: a troca está sendo salva')
+    expect(hintProblems(screen.getByRole('dialog'))).toEqual([])
+    await act(async () => release(failure()))
   })
 
   it('nas setas, diz para onde vão', async () => {

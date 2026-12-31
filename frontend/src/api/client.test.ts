@@ -43,6 +43,8 @@ describe('cliente da API', () => {
     await habitsApi.excuses()
     await habitsApi.createExcuse('h1', excuse)
     await habitsApi.updateExcuse('h1', 'e1', excuse)
+    await habitsApi.setSwaps('h1', 'e1', ['2026-12-30'], { activity: 'Pular corda' })
+    await habitsApi.setSwaps('h1', 'e1', ['2026-12-30'], null)
     fetchMock.mockImplementation(async () => new Response(null, { status: 204 }))
     await expect(habitsApi.removeExcuse('h1', 'e1')).resolves.toBeUndefined()
 
@@ -52,6 +54,9 @@ describe('cliente da API', () => {
       ['GET /api/habits/excuses', undefined],
       ['POST /api/habits/h1/excuses', JSON.stringify(excuse)],
       ['PUT /api/habits/h1/excuses/e1', JSON.stringify(excuse)],
+      ['PUT /api/habits/h1/excuses/e1/swaps', JSON.stringify({ dates: ['2026-12-30'], activity: 'Pular corda' })],
+      // Sem escolha, só os dias: a API desfaz a troca deles.
+      ['PUT /api/habits/h1/excuses/e1/swaps', JSON.stringify({ dates: ['2026-12-30'] })],
       ['DELETE /api/habits/h1/excuses/e1', undefined],
     ])
   })

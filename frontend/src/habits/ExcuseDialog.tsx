@@ -212,7 +212,10 @@ export function ExcuseDialog({ habit, day, excuses, onSave, onRemove, onClose }:
 
           {confirming && editing ? (
             <div className={styles.footer} role="group" aria-label="Confirmar exclusão">
-              <p className={styles.confirm}>Excluir esta justificativa? Os dias dela deixam de cobrir a meta.</p>
+              <p className={styles.confirm}>
+                Excluir esta justificativa? Os dias dela deixam de cobrir a meta
+                {editing.swaps.length > 0 && ', e as trocas são apagadas'}.
+              </p>
               <button
                 type="button"
                 className="button button-outline"

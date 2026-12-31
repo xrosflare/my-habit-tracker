@@ -76,10 +76,27 @@ export interface ExcuseInput {
   to: string
 }
 
+/** O que entrou no lugar do hábito: uma atividade escrita ou outro hábito da pessoa. */
+export interface SwapChoice {
+  activity?: string
+  otherHabitId?: string
+}
+
+/** A troca de um dia justificado. */
+export interface HabitSwap {
+  date: string
+  /** O nome do que foi feito; de um hábito, o que ele tinha no dia. */
+  activity: string
+  /** `null` se não foi por um hábito da pessoa, ou se ele já foi excluído. */
+  otherHabitId: string | null
+}
+
 /** Uma justificativa salva. As de um hábito nunca se cruzam: cada dia tem no máximo uma. */
 export interface HabitExcuse extends ExcuseInput {
   id: string
   habitId: string
+  /** No máximo uma por dia. */
+  swaps: HabitSwap[]
 }
 
 /** Um dia (`AAAA-MM-DD`) em que o hábito foi feito. */

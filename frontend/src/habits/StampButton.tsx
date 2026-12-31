@@ -35,7 +35,7 @@ export function StampButton({ habit, checked, pending, when, onToggle, children 
           color={habit.color}
           icon={habit.icon}
           filled={checked}
-          done={checked}
+          mark={checked ? 'done' : undefined}
           size="lg"
         />
       </span>

@@ -8,6 +8,7 @@ const on = (today: string, count = 0, rest: Partial<MonthProgress> = {}): MonthP
   count,
   doneToday: false,
   excusedToday: false,
+  swappedToday: false,
   daysOff: 0,
   covered: () => 0,
   ...rest,

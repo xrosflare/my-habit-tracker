@@ -62,7 +62,7 @@ describe('formatPeriod', () => {
 })
 
 describe('excuseOf', () => {
-  const excuse: HabitExcuse = { id: 'e-1', habitId: 'h-1', reason: 'Treino suspenso', ...SUSPENDED }
+  const excuse: HabitExcuse = { id: 'e-1', habitId: 'h-1', reason: 'Treino suspenso', swaps: [], ...SUSPENDED }
 
   it('acha a do dia, com as duas pontas, só naquele hábito', () => {
     expect(excuseOf([excuse], 'h-1', '2026-12-30')).toBe(excuse)
