@@ -7,6 +7,7 @@ naquela área. Como registrar uma nova: [README.md](README.md).
 
 - [`upsert` altera o objeto](backend-upsert-altera-o-objeto.md): `upsert`, `insert` e `save` do TypeORM escrevem no objeto recebido; se ele continua em uso (constante, cache), passe uma cópia.
 - [`refine` com campo inválido](backend-zod-refine-roda-com-campo-invalido.md): no Zod 4, erro de formato não interrompe a validação; campo que um `refine` do objeto compara leva `abort: true`, e o teste espera a lista exata de mensagens.
+- [Entidades que se importam](backend-entidades-que-se-importam.md): relação dos dois lados leva `Relation<>` no tipo; sem ele, tipos, lint e build passam, e a API não sobe.
 
 ## Frontend
 
