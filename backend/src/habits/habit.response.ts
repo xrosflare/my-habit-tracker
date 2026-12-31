@@ -1,5 +1,6 @@
 import type { HabitCheck } from './habit-check.entity.js';
 import type { HabitExcuse } from './habit-excuse.entity.js';
+import type { HabitSwap } from './habit-swap.entity.js';
 import type { Habit, HabitColor, HabitIcon } from './habit.entity.js';
 
 export interface HabitResponse {
@@ -15,6 +16,13 @@ export interface HabitCheckResponse {
   date: string;
 }
 
+export interface HabitSwapResponse {
+  date: string;
+  activity: string;
+  /** O hábito da pessoa que entrou no lugar, se foi um deles. */
+  otherHabitId: string | null;
+}
+
 export interface HabitExcuseResponse {
   id: string;
   habitId: string;
@@ -22,6 +30,8 @@ export interface HabitExcuseResponse {
   from: string;
   to: string;
   reason: string;
+  /** Uma por dia, no máximo, do mais antigo ao mais novo. */
+  swaps: HabitSwapResponse[];
 }
 
 export interface MonthCount {
@@ -53,6 +63,7 @@ export function toHabitCheckResponse(check: HabitCheck): HabitCheckResponse {
 
 export function toHabitExcuseResponse(
   excuse: HabitExcuse,
+  swaps: HabitSwap[],
 ): HabitExcuseResponse {
   return {
     id: excuse.id,
@@ -60,5 +71,10 @@ export function toHabitExcuseResponse(
     from: excuse.from,
     to: excuse.to,
     reason: excuse.reason,
+    swaps: swaps.map(({ date, activity, otherHabitId }) => ({
+      date,
+      activity,
+      otherHabitId,
+    })),
   };
 }

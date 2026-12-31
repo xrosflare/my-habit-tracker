@@ -1,4 +1,8 @@
-import { excuseSchema, MAX_EXCUSE_DAYS } from './excuses.schemas.js';
+import {
+  excuseSchema,
+  MAX_EXCUSE_DAYS,
+  swapsSchema,
+} from './excuses.schemas.js';
 
 const valid = {
   reason: 'O professor suspendeu os treinos',
@@ -65,5 +69,60 @@ describe('excuseSchema', () => {
     expect(messages({ ...year, to: '2027-01-02' })).toEqual([
       `Uma justificativa vale por no máximo ${MAX_EXCUSE_DAYS} dias`,
     ]);
+  });
+});
+
+describe('swapsSchema', () => {
+  const OTHER = '3f0e8a0e-5b1c-4c8e-9a63-0d6f1a2b3c4d';
+  const day = '2026-01-10';
+
+  function swapMessages(body: object): string[] {
+    const result = swapsSchema.safeParse({ dates: [day], ...body });
+    expect(result.success).toBe(false);
+    return result.error!.issues.map((issue) => issue.message);
+  }
+
+  it('aceita uma atividade, outro hábito ou nada, que desfaz a troca', () => {
+    expect(
+      swapsSchema.parse({ dates: [day], activity: ' Pular corda ' }),
+    ).toEqual({ dates: [day], activity: 'Pular corda' });
+    for (const body of [{ otherHabitId: OTHER }, { activity: null }, {}]) {
+      expect(swapsSchema.parse({ dates: [day], ...body })).toEqual({
+        dates: [day],
+        ...body,
+      });
+    }
+  });
+
+  it('tira os dias repetidos', () => {
+    expect(swapsSchema.parse({ dates: [day, day] }).dates).toEqual([day]);
+  });
+
+  it.each([undefined, []])('recusa sem nenhum dia (%j)', (dates) => {
+    expect(swapMessages({ dates })).toEqual(['Escolha pelo menos um dia']);
+  });
+
+  it('recusa dia que ainda não chegou e data inválida', () => {
+    expect(swapMessages({ dates: ['2999-01-01'] })).toEqual([
+      'Não dá para marcar um dia que ainda não chegou',
+    ]);
+    expect(swapMessages({ dates: ['ontem'] })).toEqual([
+      'Informe a data como AAAA-MM-DD',
+    ]);
+  });
+
+  it('recusa a atividade vazia e a com mais de 60 caracteres', () => {
+    expect(swapMessages({ activity: ' ' })).toEqual([
+      'Diga o que você fez no lugar',
+    ]);
+    expect(swapMessages({ activity: 'a'.repeat(61) })).toEqual([
+      'A atividade deve ter no máximo 60 caracteres',
+    ]);
+  });
+
+  it('recusa atividade e hábito juntos', () => {
+    expect(
+      swapMessages({ activity: 'Pular corda', otherHabitId: OTHER }),
+    ).toEqual(['Escolha um hábito ou escreva a atividade, não os dois']);
   });
 });

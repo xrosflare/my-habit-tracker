@@ -12,7 +12,12 @@ import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { idParam } from '../common/schemas.js';
 import { User } from '../users/user.entity.js';
-import { excuseSchema, type ExcuseDto } from './excuses.schemas.js';
+import {
+  excuseSchema,
+  swapsSchema,
+  type ExcuseDto,
+  type SwapsDto,
+} from './excuses.schemas.js';
 import { ExcusesService } from './excuses.service.js';
 import type { HabitExcuseResponse } from './habit.response.js';
 
@@ -44,6 +49,17 @@ export class ExcusesController {
     @Body({ schema: excuseSchema }) body: ExcuseDto,
   ): Promise<HabitExcuseResponse> {
     return this.excuses.update(user.id, id, excuseId, body);
+  }
+
+  /** O que foi feito no lugar, em dias da justificativa. */
+  @Put(':id/excuses/:excuseId/swaps')
+  setSwaps(
+    @CurrentUser() user: User,
+    @Param('id', { schema: idParam }) id: string,
+    @Param('excuseId', { schema: idParam }) excuseId: string,
+    @Body({ schema: swapsSchema }) body: SwapsDto,
+  ): Promise<HabitExcuseResponse> {
+    return this.excuses.setSwaps(user.id, id, excuseId, body);
   }
 
   @Delete(':id/excuses/:excuseId')
