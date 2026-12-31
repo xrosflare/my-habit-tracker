@@ -193,7 +193,7 @@ export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove,
 
           {confirming && habit ? (
             <div className={styles.footer} role="group" aria-label="Confirmar exclusão">
-              <p className={styles.confirm}>Excluir “{habit.name}” apaga também todos os dias marcados.</p>
+              <p className={styles.confirm}>Excluir “{habit.name}” apaga também todos os dias marcados e justificados.</p>
               <button
                 type="button"
                 className="button button-outline"

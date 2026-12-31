@@ -1,5 +1,8 @@
 import type { Habit } from '../api/types'
-import { formatMonth, formatRange, monthOf, weekOf } from '../lib/calendar'
+import { addDays, formatMonth, formatRange, monthOf, weekOf } from '../lib/calendar'
+import { ExcuseButton } from './ExcuseButton'
+import { GoalBar } from './GoalBar'
+import line from './HabitLine.module.css'
 import { StampButton } from './StampButton'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './WeekPanel.module.css'
@@ -10,10 +13,11 @@ interface WeekPanelProps {
   calendar: HabitCalendar
   onNew: () => void
   onEdit: (habit: Habit) => void
+  onExcuse: (habit: Habit, day: string) => void
 }
 
 /** A semana de hoje: quanto falta para a meta de cada hábito, quantas vezes ele foi feito no mês, e o carimbo de hoje. */
-export function WeekPanel({ habits, today, calendar, onNew, onEdit }: WeekPanelProps) {
+export function WeekPanel({ habits, today, calendar, onNew, onEdit, onExcuse }: WeekPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="semana">
       <div className={styles.heading}>
@@ -31,30 +35,53 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit }: WeekPanelP
         <>
           <p className={styles.hint}>Clique no hábito para marcar hoje. Para outro dia, use o calendário.</p>
           <ul className={styles.list}>
-            {habits.map((habit) => (
-              <li key={habit.id} className={styles.item}>
-                <div className={styles.line}>
+            {habits.map((habit) => {
+              const checked = calendar.isChecked(habit.id, today)
+              // Com hoje já feito, o que se justifica é de amanhã em diante.
+              const excusable = checked ? addDays(today, 1) : today
+              const excused = calendar.excusedCount(habit.id, today)
+              return (
+                <li key={habit.id} className={`${styles.item} ${styles.line} ${line.line}`}>
                   <StampButton
                     habit={habit}
-                    checked={calendar.isChecked(habit.id, today)}
+                    checked={checked}
                     pending={calendar.isPending(habit.id, today)}
                     when="hoje"
                     onToggle={() => void calendar.toggle(habit, today)}
                   >
-                    <Progress count={calendar.weekCount(habit.id, today)} goal={habit.weeklyGoal} />
-                    <MonthTally count={calendar.monthCount(habit.id, today)} month={monthOf(today)} />
+                    <Progress
+                      count={calendar.weekCount(habit.id, today)}
+                      covered={calendar.weekCovered(habit, today)}
+                      goal={habit.weeklyGoal}
+                    />
+                    <Tally count={calendar.monthCount(habit.id, today)}>
+                      {(count) => `${count === 1 ? 'vez' : 'vezes'} em ${formatMonth(monthOf(today))}`}
+                    </Tally>
+                    {excused > 0 && (
+                      <Tally count={excused}>
+                        {(count) => (count === 1 ? 'dia justificado' : 'dias justificados')}
+                      </Tally>
+                    )}
                   </StampButton>
-                  <button
-                    type="button"
-                    className={styles.edit}
-                    title={`Mudar ou excluir “${habit.name}”`}
-                    onClick={() => onEdit(habit)}
-                  >
-                    Editar <span className="visually-hidden">{habit.name}</span>
-                  </button>
-                </div>
-              </li>
-            ))}
+                  <div className={line.actions}>
+                    <button
+                      type="button"
+                      className={line.action}
+                      title={`Mudar ou excluir “${habit.name}”`}
+                      onClick={() => onEdit(habit)}
+                    >
+                      Editar <span className="visually-hidden">{habit.name}</span>
+                    </button>
+                    <ExcuseButton
+                      habit={habit}
+                      excuse={calendar.excuseOn(habit.id, excusable)}
+                      when={checked ? 'amanhã' : 'hoje'}
+                      onClick={() => onExcuse(habit, excusable)}
+                    />
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         </>
       )}
@@ -71,29 +98,28 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit }: WeekPanelP
   )
 }
 
-/** Um traço por vez da meta. Com a meta batida, todos acendem em verde. */
-function Progress({ count, goal }: { count: number; goal: number }) {
+/** A semana diante da meta: batida com as vezes feitas, ou mantida com a ajuda das justificativas. */
+function Progress({ count, covered, goal }: { count: number; covered: number; goal: number }) {
   const reached = count >= goal
+  const kept = !reached && count + covered >= goal
   return (
-    <span className={styles.progress} data-reached={reached}>
-      <span className={styles.bar} aria-hidden="true">
-        {Array.from({ length: goal }, (_, index) => (
-          <span key={index} data-on={index < count} />
-        ))}
-      </span>
+    <span className={styles.progress} data-reached={reached} data-kept={kept}>
+      <GoalBar goal={goal} count={count} covered={covered} />
       <span className={styles.count}>
         {count} de {goal}
         {reached && ', meta batida'}
+        {kept && ', meta mantida'}
+        {!kept && covered > 0 && `, mais ${covered} ${covered === 1 ? 'justificada' : 'justificadas'}`}
       </span>
     </span>
   )
 }
 
-/** Quantas vezes no mês corrente. O número é grande, como o de um dia da folhinha. */
-function MonthTally({ count, month }: { count: number; month: string }) {
+/** Uma contagem do mês corrente. O número é grande, como o de um dia da folhinha. */
+function Tally({ count, children }: { count: number; children: (count: number) => string }) {
   return (
     <span className={styles.tally}>
-      <span className={styles.tallyNumber}>{count}</span> {count === 1 ? 'vez' : 'vezes'} em {formatMonth(month)}
+      <span className={styles.tallyNumber}>{count}</span> {children(count)}
     </span>
   )
 }

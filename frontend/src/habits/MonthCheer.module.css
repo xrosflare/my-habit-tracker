@@ -29,11 +29,9 @@
 
 /* Até 31 traços: na menor tela, cada um ainda tem uns 4 px. */
 .bar {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 2px;
-  height: 0.625rem;
+  --bar-gap: 2px;
+  --bar-height: 0.625rem;
+
   animation: bar-in 500ms ease-out;
 }
 
@@ -41,15 +39,6 @@
   from {
     clip-path: inset(0 100% 0 0);
   }
-}
-
-.bar > span {
-  border-radius: 2px;
-  background: var(--line);
-}
-
-.bar > [data-on='true'] {
-  background: var(--ink);
 }
 
 .greeting {
@@ -63,12 +52,6 @@
 
 .closing {
   color: var(--muted);
-}
-
-/* Meta batida: a barra inteira acende no verde de "tudo certo". */
-.cheer[data-tier='done'] .bar > span {
-  background: var(--ok);
-  box-shadow: inset 0 0 0 1px var(--ok-mark);
 }
 
 .cheer[data-tier='done'] :is(.greeting, .percent) {

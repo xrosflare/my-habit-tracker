@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Habit } from './api/types'
+import type { Habit, HabitExcuse } from './api/types'
 import App from './App'
 import { json } from './test/api'
 import { DEV_ANA, DEV_BRUNO, fakeServer, GYM, heldResponse, READING } from './test/habits'
@@ -36,6 +36,15 @@ async function openCalendar(address = '/') {
 
 const dayButton = (day: string) => screen.getByRole('button', { name: new RegExp(`^${day}`) })
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
+
+/** Uma justificativa de um dia só. */
+const excused = ({ id }: Habit, day = TODAY): HabitExcuse => ({
+  id: `e-${id}`,
+  habitId: id,
+  reason: 'Treino suspenso',
+  from: day,
+  to: day,
+})
 
 describe('Toda tela tem dica no que não se explica sozinho', () => {
   it('calendário, com mais hábitos feitos do que cabem no dia', async () => {
@@ -102,6 +111,22 @@ describe('Toda tela tem dica no que não se explica sozinho', () => {
     await user.click(button('Excluir hábito'))
     expect(button('Excluir tudo')).toBeVisible()
     expect(hintProblems()).toEqual([])
+  })
+
+  it('justificativa nova, já salva e na confirmação de excluir', async () => {
+    fakeServer({ habits: [GYM, READING], excuses: [excused(GYM), { ...excused(GYM, '2026-12-01'), id: 'e-antiga' }] })
+    const user = await openCalendar()
+    // O calendário e o painel, com a pausa e o "Justificado".
+    expect(hintProblems()).toEqual([])
+
+    await user.click(button('Justificar Leitura'))
+    expect(hintProblems(screen.getByRole('dialog'))).toEqual([])
+    await user.click(button('Fechar'))
+
+    await user.click(button('Justificado Academia'))
+    expect(hintProblems(screen.getByRole('dialog'))).toEqual([])
+    await user.click(button('Excluir justificativa'))
+    expect(hintProblems(screen.getByRole('dialog'))).toEqual([])
   })
 
   it('visão do ano, carregada e com erro', async () => {
@@ -183,6 +208,30 @@ describe('Botão bloqueado enquanto a ação corre: a dica diz o motivo', () => 
 
     await user.click(button('Excluir tudo'))
     await whileWaiting(release, ['Excluindo…', 'Manter hábito'], 'Espere: o hábito está sendo excluído')
+  })
+
+  it('salvar e excluir uma justificativa', async () => {
+    const saving = heldResponse()
+    const removing = heldResponse()
+    const path = `/api/habits/${GYM.id}/excuses/${excused(GYM).id}`
+    fakeServer({
+      habits: [GYM],
+      excuses: [excused(GYM)],
+      answers: { [`PUT ${path}`]: saving.answer, [`DELETE ${path}`]: removing.answer },
+    })
+    const user = await openCalendar()
+    await user.click(button('Justificado Academia'))
+
+    await user.click(button('Salvar justificativa'))
+    await whileWaiting(
+      saving.release,
+      ['Salvando…', 'Excluir justificativa', 'Justificar outros dias'],
+      'Espere: a justificativa está sendo salva',
+    )
+
+    await user.click(button('Excluir justificativa'))
+    await user.click(button('Excluir'))
+    await whileWaiting(removing.release, ['Excluindo…', 'Manter'], 'Espere: a justificativa está sendo excluída')
   })
 
   it('sair', async () => {
@@ -318,6 +367,42 @@ describe('O que a dica diz', () => {
     expect(within(dayButton('9 de dezembro')).getByText('+2')).toHaveAttribute(
       'title',
       'Feitos também: “Hábito 5” (1ª vez em dezembro), “Hábito 6” (1ª vez em dezembro)',
+    )
+  })
+
+  it('na pausa do dia, qual hábito e por quê; no "+3", separa os feitos dos justificados', async () => {
+    const habits = Array.from({ length: 8 }, (_, index): Habit => ({ ...GYM, id: `h-${index}`, name: `H${index}` }))
+    fakeServer({
+      habits,
+      checks: Object.fromEntries(habits.slice(0, 6).map(({ id }) => [id, ['2026-12-09']])),
+      excuses: [
+        excused(habits[0], '2026-12-08'),
+        ...habits.slice(6).map((habit) => excused(habit, '2026-12-09')),
+      ],
+    })
+    await openCalendar()
+
+    expect(within(dayButton('8 de dezembro')).getByTestId('justificado').parentElement).toHaveAttribute(
+      'title',
+      '“H0”, 8 de dezembro: justificado. Treino suspenso',
+    )
+    expect(within(dayButton('9 de dezembro')).getByText('+3')).toHaveAttribute(
+      'title',
+      'Feitos também: “H5” (1ª vez em dezembro). Justificados: “H6”, “H7”',
+    )
+  })
+
+  it('no "Justificar", muda quando o dia já tem justificativa', async () => {
+    fakeServer({ habits: [GYM, READING], excuses: [excused(GYM)] })
+    await openCalendar()
+
+    expect(button('Justificar Leitura')).toHaveAttribute(
+      'title',
+      'Justificar “Leitura” hoje, sem perder a meta',
+    )
+    expect(button('Justificado Academia')).toHaveAttribute(
+      'title',
+      '“Academia” está justificado hoje: 26 de dezembro. Abra para ver ou mudar',
     )
   })
 

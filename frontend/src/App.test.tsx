@@ -1,6 +1,7 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Habit, HabitExcuse } from './api/types'
 import App from './App'
 import { leaveFor } from './lib/leave'
 import { json } from './test/api'
@@ -708,7 +709,7 @@ describe('Cadastro de hábito', () => {
 
     await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
     await user.click(screen.getByRole('button', { name: 'Excluir hábito' }))
-    expect(screen.getByText('Excluir “Academia” apaga também todos os dias marcados.')).toBeVisible()
+    expect(screen.getByText('Excluir “Academia” apaga também todos os dias marcados e justificados.')).toBeVisible()
     expect(calls('DELETE')).toEqual([])
     await user.click(screen.getByRole('button', { name: 'Excluir tudo' }))
 
@@ -823,6 +824,288 @@ describe('Incentivo ao editar um hábito', () => {
 
     await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
     expect(cheer()).toHaveTextContent('7 de 13 vezes em dezembro')
+  })
+})
+
+describe('Justificativas', () => {
+  const MUAY_THAI: Habit = { ...GYM, id: 'h-muay', name: 'Muay thai', weeklyGoal: 5 }
+  /** 15 treinos em dezembro, dois deles na semana de 27 de dezembro a 2 de janeiro. */
+  const TRAINED = [...Array.from({ length: 13 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`), '2026-12-27', '2026-12-29']
+  const REASON = 'O professor suspendeu os treinos'
+  const SUSPENDED: HabitExcuse = {
+    id: 'e-1',
+    habitId: MUAY_THAI.id,
+    reason: REASON,
+    from: '2026-12-30',
+    to: '2027-01-05',
+  }
+  const server = (rest: Parameters<typeof fakeServer>[0] = {}) =>
+    fakeServer({ habits: [MUAY_THAI], checks: { [MUAY_THAI.id]: TRAINED }, ...rest })
+  const justify = (name = 'Justificar Muay thai') => screen.getByRole('button', { name })
+  const dialog = () => screen.getByRole('dialog')
+  // O campo de data do jsdom só aceita o valor inteiro, não tecla a tecla.
+  const setDay = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const save = () => screen.getByRole('button', { name: 'Salvar justificativa' })
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 11, 30, 12))
+  })
+
+  it('treino suspenso até 5 de janeiro: a meta da semana fica mantida, e o contador aparece', async () => {
+    const { calls } = server()
+    const user = await openCalendar()
+    expect(habitRow(/^Muay thai/)).toHaveTextContent('2 de 5')
+    expect(habitRow(/^Muay thai/)).not.toHaveTextContent('justificado')
+
+    await user.click(justify())
+    expect(screen.getByLabelText('O que aconteceu?')).toHaveFocus()
+    expect(screen.getByLabelText('Primeiro dia')).toHaveValue('2026-12-30')
+    await user.type(screen.getByLabelText('O que aconteceu?'), ` ${REASON} `)
+    setDay('Último dia', '2027-01-05')
+    expect(dialog()).toHaveTextContent('7 dias: 30 de dezembro a 5 de janeiro.')
+    await user.click(save())
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls('POST')).toEqual([
+      { path: `/api/habits/${MUAY_THAI.id}/excuses`, body: { reason: REASON, from: '2026-12-30', to: '2027-01-05' } },
+    ])
+    // As vezes feitas não mudam: a justificativa cobre a meta, sem contar como treino.
+    const row = habitRow(/^Muay thai/)
+    expect(row).toHaveTextContent('2 de 5, meta mantida')
+    expect(row).toHaveTextContent('15 vezes em dezembro')
+    expect(row).toHaveTextContent('2 dias justificados')
+    expect(row).toHaveAttribute('aria-checked', 'false')
+    expect(row.querySelectorAll('[data-on="true"]')).toHaveLength(2)
+    expect(row.querySelectorAll('[data-excused="true"]')).toHaveLength(3)
+    expect(justify('Justificado Muay thai')).toBeVisible()
+    expect(toasts()[0]).toHaveTextContent('“Muay thai” justificado: 30 de dezembro a 5 de janeiro.')
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
+  })
+
+  it('no calendário, o dia mostra a pausa, também nos que ainda não chegaram', async () => {
+    server({ excuses: [SUSPENDED] })
+    await openCalendar()
+
+    expect(dayButton('30 de dezembro')).toHaveAccessibleName('30 de dezembro, quarta-feira. Justificado: Muay thai')
+    expect(within(dayButton('30 de dezembro')).getByTestId('justificado')).toBeInTheDocument()
+    expect(within(dayButton('30 de dezembro')).queryByTestId('feito')).not.toBeInTheDocument()
+    expect(within(dayButton('31 de dezembro')).getByTestId('justificado')).toBeInTheDocument()
+    expect(dayButton('31 de dezembro')).toBeDisabled()
+    expect(within(dayButton('29 de dezembro')).queryByTestId('justificado')).not.toBeInTheDocument()
+  })
+
+  it('se a semana ainda precisa de mais, diz quantas foram cobertas', async () => {
+    server({ excuses: [{ ...SUSPENDED, to: '2026-12-30' }] })
+    await openCalendar()
+
+    expect(habitRow(/^Muay thai/)).toHaveTextContent('2 de 5, mais 1 justificada')
+    expect(habitRow(/^Muay thai/)).toHaveTextContent('1 dia justificado')
+  })
+
+  it('treinou mesmo assim: o dia conta como feito, e não como justificado', async () => {
+    server({ excuses: [SUSPENDED] })
+    const user = await openCalendar()
+
+    await user.click(habitRow(/^Muay thai/))
+
+    await waitFor(() => expect(habitRow(/^Muay thai/)).toHaveTextContent('3 de 5, meta mantida'))
+    expect(habitRow(/^Muay thai/)).toHaveTextContent('16 vezes em dezembro')
+    expect(habitRow(/^Muay thai/)).toHaveTextContent('1 dia justificado')
+    expect(dayButton('30 de dezembro')).toHaveAccessibleName(/Feito: Muay thai$/)
+  })
+
+  it('ao trocar de mês, só mostra a pausa depois de saber o que foi feito', async () => {
+    const day = '2026-11-10'
+    const api = server({
+      checks: { [MUAY_THAI.id]: [day] },
+      excuses: [{ ...SUSPENDED, from: day, to: '2026-11-11' }],
+    })
+    const user = await openCalendar()
+    const { answer, release } = heldResponse()
+    api.state.answers = { 'GET /api/habits/checks': answer }
+
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    // Sem as marcas de novembro, o dia 10, que foi feito, passaria por justificado.
+    expect(within(dayButton('10 de novembro')).queryByTestId('justificado')).not.toBeInTheDocument()
+
+    await act(async () => release(json(200, [{ habitId: MUAY_THAI.id, date: day }])))
+    await waitFor(() => expect(within(dayButton('11 de novembro')).getByTestId('justificado')).toBeInTheDocument())
+    expect(dayButton('10 de novembro')).toHaveAccessibleName(/Feito: Muay thai$/)
+  })
+
+  it('a justificativa de um hábito não vale para outro', async () => {
+    server({ habits: [MUAY_THAI, READING], excuses: [SUSPENDED] })
+    await openCalendar()
+
+    expect(habitRow(/^Leitura/)).not.toHaveTextContent('justificad')
+    expect(justify('Justificar Leitura')).toBeVisible()
+  })
+
+  it('a lista do dia mostra o motivo e deixa justificar um dia que passou', async () => {
+    server({ excuses: [{ ...SUSPENDED, from: '2026-12-21', to: '2026-12-22' }] })
+    const user = await openCalendar()
+    await user.click(dayButton('21 de dezembro'))
+    expect(within(dialog()).getByRole('checkbox')).toHaveTextContent(`Justificado: ${REASON}`)
+    await user.click(within(dialog()).getAllByRole('button', { name: 'Fechar' })[0])
+
+    await user.click(dayButton('23 de dezembro'))
+    await user.click(within(dialog()).getByRole('button', { name: 'Justificar Muay thai' }))
+    // A janela abre por cima da lista, que continua aberta atrás.
+    const [list, excuse] = screen.getAllByRole('dialog')
+    expect(within(excuse).getByLabelText('Primeiro dia')).toHaveValue('2026-12-23')
+    await user.type(within(excuse).getByLabelText('O que aconteceu?'), 'Faltou luz')
+    await user.click(save())
+
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toEqual([list]))
+    expect(within(list).getByRole('checkbox')).toHaveTextContent('Justificado: Faltou luz')
+  })
+
+  it('dia feito não oferece justificar', async () => {
+    server()
+    const user = await openCalendar()
+    await user.click(dayButton('29 de dezembro'))
+
+    expect(within(dialog()).queryByRole('button', { name: /^Justificar/ })).not.toBeInTheDocument()
+  })
+
+  it('com hoje já feito, começa por amanhã', async () => {
+    server({ checks: { [MUAY_THAI.id]: ['2026-12-30'] } })
+    const user = await openCalendar()
+
+    await user.click(justify())
+    expect(screen.getByLabelText('Primeiro dia')).toHaveValue('2026-12-31')
+  })
+
+  it('muda a justificativa: o treino voltou antes', async () => {
+    const { calls } = server({ excuses: [SUSPENDED] })
+    const user = await openCalendar()
+
+    await user.click(justify('Justificado Muay thai'))
+    expect(screen.getByLabelText('O que aconteceu?')).toHaveValue(REASON)
+    setDay('Último dia', '2026-12-30')
+    await user.click(save())
+
+    await waitFor(() => expect(habitRow(/^Muay thai/)).toHaveTextContent('1 dia justificado'))
+    expect(calls('PUT')).toEqual([
+      { path: `/api/habits/${MUAY_THAI.id}/excuses/e-1`, body: { reason: REASON, from: '2026-12-30', to: '2026-12-30' } },
+    ])
+  })
+
+  it('excluir pede confirmação, e a meta volta a contar os dias', async () => {
+    const { calls } = server({ excuses: [SUSPENDED] })
+    const user = await openCalendar()
+    await user.click(justify('Justificado Muay thai'))
+
+    await user.click(screen.getByRole('button', { name: 'Excluir justificativa' }))
+    expect(calls('DELETE')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls('DELETE').map(({ path }) => path)).toEqual([`/api/habits/${MUAY_THAI.id}/excuses/e-1`])
+    expect(habitRow(/^Muay thai/)).not.toHaveTextContent('justificad')
+    expect(toasts()[0]).toHaveTextContent('Justificativa de “Muay thai” excluída.')
+  })
+
+  it('mostra as outras do hábito, abre uma delas e começa uma nova para outros dias', async () => {
+    const later = { ...SUSPENDED, id: 'e-2', reason: 'Viagem', from: '2027-01-20', to: '2027-01-22' }
+    server({ excuses: [SUSPENDED, later] })
+    const user = await openCalendar()
+    await user.click(justify('Justificado Muay thai'))
+
+    await user.click(within(dialog()).getByRole('button', { name: /^20 a 22 de janeiro/ }))
+    expect(screen.getByLabelText('O que aconteceu?')).toHaveValue('Viagem')
+    expect(within(dialog()).getByRole('button', { name: /^30 de dezembro a 5 de janeiro/ })).toHaveTextContent(REASON)
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Justificar outros dias' }))
+    expect(screen.getByLabelText('O que aconteceu?')).toHaveValue('')
+    expect(screen.getByLabelText('Primeiro dia')).toHaveValue('2027-01-23')
+    expect(screen.queryByRole('button', { name: 'Excluir justificativa' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['sem motivo', '', '2026-12-30', 'O que aconteceu?', 'Diga o que aconteceu'],
+    ['sem o último dia', 'Chuva', '', 'Último dia', 'Informe o primeiro e o último dia'],
+    ['dias trocados', 'Chuva', '2026-12-29', 'Último dia', 'O último dia não pode ser antes do primeiro'],
+  ])('%s: erro ao lado do campo e aviso vermelho, sem chamar a API', async (_, reason, to, field, message) => {
+    const { calls } = server()
+    const user = await openCalendar()
+    await user.click(justify())
+    if (reason) await user.type(screen.getByLabelText('O que aconteceu?'), reason)
+    setDay('Último dia', to)
+    await user.click(save())
+
+    expect(screen.getByLabelText(field)).toBeInvalid()
+    expect(screen.getByLabelText(field)).toHaveAccessibleDescription(new RegExp(`^${message}`))
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(toasts()[0]).toHaveTextContent(message)
+    expect(calls('POST')).toEqual([])
+  })
+
+  it('dias que já têm justificativa: mostra o motivo da API e mantém o que foi digitado', async () => {
+    const message = 'Este hábito já tem uma justificativa em 31/12/2026. Mude aquela ou escolha outros dias.'
+    server({ answers: { [`POST /api/habits/${MUAY_THAI.id}/excuses`]: () => json(409, { message }) } })
+    const user = await openCalendar()
+    await user.click(justify())
+    await user.type(screen.getByLabelText('O que aconteceu?'), 'Chuva')
+    await user.click(save())
+
+    await waitFor(() => expect(screen.getByLabelText('Último dia')).toHaveAccessibleDescription(new RegExp(message)))
+    expect(screen.getByLabelText('O que aconteceu?')).toHaveValue('Chuva')
+    expect(habitRow(/^Muay thai/)).not.toHaveTextContent('justificad')
+  })
+
+  describe('no incentivo do mês', () => {
+    const cheer = () => screen.getByRole('region', { name: /, Ana!$/ })
+    const edit = async () => {
+      const user = await openCalendar()
+      await user.click(screen.getByRole('button', { name: 'Editar Muay thai' }))
+      return user
+    }
+
+    it('hoje justificado: não cobra nem promete, e a parte coberta conta na porcentagem', async () => {
+      server({ excuses: [SUSPENDED] })
+      await edit()
+
+      expect(within(cheer()).getByRole('heading', { name: 'Pausa justificada, Ana!' })).toBeVisible()
+      expect(cheer()).toHaveTextContent('15 de 22 vezes em dezembro, mais 2 justificadas 77%')
+      expect(cheer()).toHaveTextContent('Dezembro fecha com 15. Em janeiro, a conta recomeça.')
+    })
+
+    it('meta completa com justificativas é "mantida", não "batida"', async () => {
+      const most = Array.from({ length: 29 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
+      server({
+        habits: [{ ...MUAY_THAI, weeklyGoal: 7 }],
+        checks: { [MUAY_THAI.id]: most },
+        excuses: [SUSPENDED],
+      })
+      await edit()
+
+      expect(within(cheer()).getByRole('heading', { name: 'Meta do mês mantida, Ana!' })).toBeVisible()
+      expect(cheer()).toHaveTextContent('29 de 31 vezes em dezembro, mais 2 justificadas 100%')
+      expect(cheer()).toHaveTextContent('Você fez 29, e as justificativas cobrem as 2 que faltaram.')
+    })
+
+    it('uma semana parada não fecha o mês de um hábito de uma vez por semana', async () => {
+      server({
+        habits: [{ ...MUAY_THAI, weeklyGoal: 1 }],
+        checks: {},
+        excuses: [{ ...SUSPENDED, from: '2026-12-06', to: '2026-12-12' }],
+      })
+      await edit()
+
+      expect(cheer()).toHaveTextContent('0 de 4 vezes em dezembro, mais 1 justificada 25%')
+    })
+
+    it('hábito novo justificado para trás: o mês conta desde o primeiro dia justificado', async () => {
+      server({
+        checks: {},
+        createdAt: { [MUAY_THAI.id]: '2026-12-30T12:00:00.000Z' },
+        excuses: [{ ...SUSPENDED, from: '2026-12-28' }],
+      })
+      await edit()
+
+      expect(cheer()).toHaveTextContent('0 de 4 vezes em dezembro, desde o dia 28, mais 4 justificadas 100%')
+    })
   })
 })
 

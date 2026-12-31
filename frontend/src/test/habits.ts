@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Habit, HabitCheck, HabitHistory, HabitInput, User } from '../api/types'
+import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, User } from '../api/types'
 import { json } from './api'
 
 export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana', dev: false }
@@ -25,6 +25,8 @@ interface FakeServer {
   habits?: Habit[]
   /** Dias já marcados, por hábito. */
   checks?: Record<string, string[]>
+  /** Justificativas já salvas. */
+  excuses?: HabitExcuse[]
   /** Quando cada hábito foi criado; sem isso, 3 de março de 2026. */
   createdAt?: Record<string, string>
   /** Respostas trocadas, por `'PUT /api/habits/h-gym/checks/2026-12-26'`. */
@@ -41,6 +43,7 @@ export function fakeServer({
   devUsers,
   habits = [],
   checks = {},
+  excuses = [],
   createdAt = {},
   answers = {},
 }: FakeServer = {}) {
@@ -48,12 +51,13 @@ export function fakeServer({
     user,
     habits: [...habits],
     checks: Object.entries(checks).flatMap(([habitId, days]) => days.map((date): HabitCheck => ({ habitId, date }))),
+    excuses: [...excuses],
     answers,
   }
   const noContent = () => new Response(null, { status: 204 })
 
   function respond(method: string, url: URL, body: unknown): Response {
-    const [, , area, id, , date] = url.pathname.split('/')
+    const [, , area, id, kind, date] = url.pathname.split('/')
     const route = `${method} ${url.pathname}`
 
     if (route === 'POST /api/auth/logout') {
@@ -91,6 +95,15 @@ export function fakeServer({
       const from = url.searchParams.get('from')!
       const to = url.searchParams.get('to')!
       return json(200, state.checks.filter((check) => check.date >= from && check.date <= to))
+    }
+    if (route === 'GET /api/habits/excuses') return json(200, state.excuses)
+    if (kind === 'excuses') {
+      const kept = state.excuses.filter((excuse) => excuse.id !== date)
+      state.excuses = kept
+      if (method === 'DELETE') return noContent()
+      const excuse = { id: date ?? `e-${kept.length + 1}`, habitId: id, ...(body as ExcuseInput) }
+      state.excuses = [...kept, excuse].sort((a, b) => a.from.localeCompare(b.from))
+      return json(date ? 200 : 201, excuse)
     }
     if (area === 'habits' && date) {
       state.checks = state.checks.filter((check) => check.habitId !== id || check.date !== date)
@@ -136,5 +149,6 @@ export function heldResponse() {
   const promise = new Promise<Response>((resolve) => {
     release = resolve
   })
-  return { answer: () => promise, release }
+  // Uma cópia por chamada: o corpo de uma resposta só se lê uma vez.
+  return { answer: async () => (await promise).clone(), release }
 }
