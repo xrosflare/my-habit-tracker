@@ -6,7 +6,8 @@ Controle de hábitos com cara de folhinha de parede. A pessoa cadastra um
 hábito, escolhe uma imagem para ele, diz quantas vezes por semana pretende fazer
 e carimba no calendário os dias em que fez. O painel "Esta semana" mostra quanto
 falta para cada meta e quantas vezes cada hábito já foi feito no mês, e a "Visão do
-ano", quantas vezes ele foi feito mês a mês.
+ano", quantas vezes ele foi feito mês a mês. Quando não deu para fazer, e não foi por
+culpa da pessoa, ela justifica os dias e não perde a meta.
 
 | Pasta       | O que é                                                          |
 | ----------- | ---------------------------------------------------------------- |
@@ -168,11 +169,20 @@ O contrato completo está no `INTEGRACAO.md` da Central.
 - A saudação muda em 30%, 60%, 90% e 100% da meta, e a frase segue a imagem do hábito
   (treino, leitura, música…). Quando os 100% não cabem mais no mês, ela diz até onde
   ainda dá para chegar.
+- Não deu para fazer, e não foi por você (faltou luz, o treino foi suspenso)?
+  **Justificar**, no painel ou na lista do dia, guarda o motivo e os dias, inclusive os
+  que ainda não chegaram. Cada dia tem no máximo uma justificativa por hábito.
+- Dia justificado não conta como feito: ele **cobre a vez que faltou** para a meta, só até
+  completar a da semana em que caiu. Com 2 treinos feitos e 4 dias suspensos, uma meta de
+  5 fica em "2 de 5, meta mantida". O mesmo vale para a meta do mês. Dia feito é só
+  feito, mesmo dentro de uma justificativa.
+- O painel conta os dias justificados do mês, e o calendário mostra neles o carimbo
+  vazio, com o sinal de pausa.
 - A "Visão do ano" mostra, por hábito, a data de criação, as vezes em cada mês,
   no ano e no total. Marcar um dia de antes da criação também conta. As barras
   têm a mesma escala (31 dias) em todos os hábitos.
 - Mudar a meta vale para todas as semanas, inclusive as passadas.
-- Excluir um hábito apaga também os dias marcados.
+- Excluir um hábito apaga também os dias marcados e as justificativas.
 
 ## Variáveis de ambiente
 
@@ -209,11 +219,15 @@ outra responde 404. Com a Central fora do ar, a conferência da sessão responde
 | GET    | `/habits`                  | sessão  | Hábitos do usuário                                   |
 | POST   | `/habits`                  | sessão  | Cria (`name`, `weeklyGoal` de 1 a 7, `color` e, opcional, `icon`) |
 | PATCH  | `/habits/:id`              | sessão  | Altera qualquer um dos campos (`icon: null` tira a imagem) |
-| DELETE | `/habits/:id`              | sessão  | Exclui o hábito e as marcas                          |
+| DELETE | `/habits/:id`              | sessão  | Exclui o hábito, as marcas e as justificativas       |
 | GET    | `/habits/history`          | sessão  | Data de criação e dias feitos por mês de cada hábito |
 | GET    | `/habits/checks?from&to`   | sessão  | Dias marcados no intervalo (`AAAA-MM-DD`, até 62 dias) |
 | PUT    | `/habits/:id/checks/:date` | sessão  | Marca o dia (repetir não duplica)                    |
 | DELETE | `/habits/:id/checks/:date` | sessão  | Desmarca o dia                                       |
+| GET    | `/habits/excuses`          | sessão  | Justificativas de todos os hábitos                   |
+| POST   | `/habits/:id/excuses`      | sessão  | Justifica os dias de `from` a `to`, com o motivo (`reason`, até 140 letras). 409 se algum já tiver justificativa |
+| PUT    | `/habits/:id/excuses/:excuseId` | sessão | Troca o motivo e os dias                         |
+| DELETE | `/habits/:id/excuses/:excuseId` | sessão | Exclui a justificativa                           |
 
 ## Banco de dados
 

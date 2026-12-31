@@ -61,6 +61,13 @@ Nada pendente.
   mensagem ao lado dele por 8 s, ou até ser fechado. Vale mostrar o aviso embaixo
   quando houver uma janela aberta. Em `Toaster.module.css`. *Origem:* limite do nome
   (2026-12-26).
+- [ ] **Justificativas na visão do ano** (frontend, backend). O ano mostra só as vezes
+  feitas: um mês com treino suspenso parece um mês fraco. Mostrar os dias justificados
+  ao lado, em `YearPage`. *Origem:* justificativas (2026-12-30).
+- [ ] **Campo de data no Safari de verdade** (frontend). O WebKit do Playwright no
+  Windows mostra `2026-12-30` numa caixa de texto, sem o calendário que o Safari abre.
+  Conferir num iPhone a escolha dos dias, em `ExcuseDialog.tsx`. *Origem:*
+  justificativas (2026-12-30).
 - [ ] **Rede local num aparelho de verdade** (frontend, infra). O acesso pelo IP foi
   testado neste computador, no Chrome, no Firefox e no WebKit do Playwright. Falta
   instalar o certificado num iPhone e num Android e percorrer o app.

@@ -95,6 +95,14 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
   primeiro mês do hábito, os dias contam do começo dele: o cadastro ou a primeira
   marca, o que vier antes; a meta não fica abaixo da semanal, enquanto ela couber nesses
   dias. A porcentagem arredonda para baixo: 100% só com a meta batida.
+- Justificativa (`habit_excuses`): um motivo e os dias, do primeiro ao último, em que
+  não deu para fazer. Pode alcançar o futuro. Dois períodos do mesmo hábito nunca se
+  cruzam: o `ExcusesService` trava o hábito e confere na mesma transação.
+- Dia justificado **não é feito**: não entra em nenhuma contagem de vezes. Ele cobre a
+  meta que faltou (`coveredTimes`, em `src/habits/excuses.ts`), e só até completar a da
+  semana em que caiu: sete dias parados num hábito de uma vez por semana cobrem uma.
+  Dia marcado como feito é só feito, mesmo dentro de uma justificativa.
+- Meta completa com a ajuda de justificativas é "mantida", nunca "batida".
 - O servidor não sabe o fuso da pessoa: aceita marcar até o dia seguinte em
   UTC. Quem bloqueia o futuro com exatidão é o frontend.
 
@@ -102,7 +110,7 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
 - Toda rota passa pelo guard de autenticação: abra com `@Public()` ou declare
   quem pode usar com `@Can…`. Rota sem declaração responde 403.
-- Todo método de `HabitsService` recebe o `userId` e filtra por ele. O hábito de
+- Todo método de `HabitsService` e de `ExcusesService` recebe o `userId` e filtra por ele. O hábito de
   outra pessoa responde 404, nunca 403.
 - Valide entradas com Zod (`*.schemas.ts`), com mensagens em português.
 - Nunca devolva entidades: mapeie com `to*Response`.
