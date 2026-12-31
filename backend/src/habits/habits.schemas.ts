@@ -25,9 +25,13 @@ export type CreateHabitDto = z.infer<typeof createHabitSchema>;
 export const updateHabitSchema = createHabitSchema.partial();
 export type UpdateHabitDto = z.infer<typeof updateHabitSchema>;
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
-const calendarDate = z.iso.date({ error: 'Informe a data como AAAA-MM-DD' });
+/** `abort`: com a data errada, as regras que comparam as duas datas nem rodam. */
+export const calendarDate = z.iso.date({
+  error: 'Informe a data como AAAA-MM-DD',
+  abort: true,
+});
 
 /**
  * Dia a marcar: hoje ou antes. O servidor está em UTC e não sabe o fuso da
