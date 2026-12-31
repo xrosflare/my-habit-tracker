@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { HABIT_ICONS } from '../api/types'
-import { cheerFor, closing } from './cheers'
+import { cheerFor, closing, KEPT, PAUSED } from './cheers'
 import type { Tier } from './monthGoal'
 
 const TIERS: Tier[] = ['start', 'steady', 'push', 'close', 'done']
-const goal = (target: number, tier: Tier, daysLeft: number) => ({ target, tier, daysLeft, percent: 0 })
+const goal = (target: number, tier: Tier, daysLeft: number, covered = 0) => ({
+  target,
+  tier,
+  daysLeft,
+  covered,
+  percent: 0,
+})
 
 describe('cheerFor', () => {
   it.each([null, ...HABIT_ICONS])('a imagem %s tem uma frase para cada faixa', (icon) => {
@@ -17,6 +23,15 @@ describe('cheerFor', () => {
     expect(cheerFor('book', 'start')).toMatch(/história/)
     expect(cheerFor('dumbbell', 'start')).toMatch(/repetição/)
     expect(cheerFor(null, 'start')).toMatch(/Todo hábito/)
+  })
+})
+
+describe('Com justificativa', () => {
+  it('a meta mantida e a pausa têm palavras próprias, que terminam a frase', () => {
+    for (const { greeting, cheer } of [KEPT, PAUSED]) {
+      expect(greeting).not.toMatch(/batida/)
+      expect(cheer).toMatch(/\.$/)
+    }
   })
 })
 
@@ -38,6 +53,21 @@ describe('closing', () => {
   it('quando a meta não cabe mais no mês, não promete os 100%', () => {
     expect(closing(goal(22, 'push', 3), 15, '2026-12')).toBe('Ainda dá para fechar dezembro com 18.')
     expect(closing(goal(22, 'push', 0), 15, '2026-12')).toBe('Dezembro fecha com 15. Em janeiro, a conta recomeça.')
+  })
+
+  it('o que as justificativas cobrem não falta', () => {
+    expect(closing(goal(22, 'push', 8, 2), 14, '2026-12')).toBe(
+      'Faltam 6 para os 100%, e dezembro ainda tem 8 dias. Dá tempo!',
+    )
+  })
+
+  it('com a meta mantida, separa o que foi feito do que foi coberto', () => {
+    expect(closing(goal(22, 'done', 3, 2), 20, '2026-12')).toBe(
+      'Você fez 20, e as justificativas cobrem as 2 que faltaram.',
+    )
+    expect(closing(goal(22, 'done', 3, 1), 21, '2026-12')).toBe(
+      'Você fez 21, e as justificativas cobrem a que faltou.',
+    )
   })
 
   it('com a meta batida, comemora, e conta o que passar dela', () => {

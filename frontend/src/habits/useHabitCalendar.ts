@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { habitsApi } from '../api/client'
-import type { Habit, HabitCheck, HabitHistory, HabitInput } from '../api/types'
+import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput } from '../api/types'
 import { dayOfInstant, daysIn, formatDay, monthOf, monthRange, weekOf, type DayRange } from '../lib/calendar'
 import { useToast } from '../toast/context'
 import { failure } from '../toast/failure'
 import type { DoneCount } from './doneCount'
+import { coveredTimes, excuseOf, formatPeriod } from './excuses'
 import type { MonthProgress } from './monthGoal'
 import { firstMonth } from './yearSummary'
 
@@ -44,6 +45,8 @@ interface Loaded {
   before: ReadonlyMap<string, number>
   /** O dia em que cada hábito começou. */
   startedOn: ReadonlyMap<string, string>
+  /** As de todos os hábitos, da mais antiga à mais nova. */
+  excuses: HabitExcuse[]
 }
 
 export interface HabitCalendar {
@@ -58,6 +61,14 @@ export interface HabitCalendar {
   monthCount: (habitId: string, day: string) => number
   /** Qual vez foi a daquele dia do mês mostrado; `null` se não foi feito ou se o mês não carregou. */
   doneCount: (habitId: string, day: string) => DoneCount | null
+  /** A justificativa que vale naquele dia, mesmo que ele tenha sido feito. */
+  excuseOn: (habitId: string, day: string) => HabitExcuse | null
+  /** Todas as justificativas do hábito, da mais antiga à mais nova. */
+  excusesOf: (habitId: string) => HabitExcuse[]
+  /** Dias justificados, e não feitos, no mês em que está o dia. */
+  excusedCount: (habitId: string, day: string) => number
+  /** Quantas vezes da meta as justificativas cobrem na semana do dia. */
+  weekCovered: (habit: Habit, day: string) => number
   /** Como o hábito vai no mês de hoje, seja qual for o mês mostrado. */
   monthProgress: (habitId: string) => MonthProgress
   /** Marca ou desmarca o dia. O resultado sai num aviso. */
@@ -66,6 +77,10 @@ export interface HabitCalendar {
   save: (input: HabitInput, id?: string) => Promise<void>
   /** Exclui o hábito e as marcas dele. Rejeita se a API recusar. */
   remove: (habit: Habit) => Promise<void>
+  /** Cria (sem `id`) ou altera uma justificativa. Rejeita se a API recusar. */
+  saveExcuse: (habit: Habit, input: ExcuseInput, id?: string) => Promise<void>
+  /** Exclui a justificativa. Rejeita se a API recusar. */
+  removeExcuse: (habit: Habit, excuse: HabitExcuse) => Promise<void>
   retry: () => void
 }
 
@@ -91,11 +106,12 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
       const ranges = [...new Set([month, currentMonth])].map(sheetRange)
       for (;;) {
         const before = writes.current
-        const [habits, history, ...lists] = await Promise.all([
+        const [habits, history, excuses, ...lists] = await Promise.all([
           habitsApi.list(),
           habitsApi.history(),
+          habitsApi.excuses(),
           ...ranges.map(({ from, to }) => habitsApi.checks(from, to)),
-        ] as [Promise<Habit[]>, Promise<HabitHistory[]>, ...Promise<HabitCheck[]>[]])
+        ] as [Promise<Habit[]>, Promise<HabitHistory[]>, Promise<HabitExcuse[]>, ...Promise<HabitCheck[]>[]])
         if (cancelled) return
         if (writes.current !== before) continue
         const checks = new Set(lists.flat().map(({ habitId, date }) => checkKey(habitId, date)))
@@ -105,6 +121,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
           checks,
           before: countBefore(month, history),
           startedOn: new Map(history.map((habit) => [habit.id, startOf(habit)])),
+          excuses,
         })
         return
       }
@@ -152,17 +169,69 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     [before, isChecked],
   )
 
+  const excuses = data?.excuses
+
+  const excuseOn = useCallback(
+    (habitId: string, day: string) => excuseOf(excuses ?? [], habitId, day),
+    [excuses],
+  )
+
+  const excusesOf = useCallback(
+    (habitId: string) => (excuses ?? []).filter((excuse) => excuse.habitId === habitId),
+    [excuses],
+  )
+
+  /** Justificado de fato: um dia feito é só feito, mesmo dentro de uma justificativa. */
+  const isExcused = useCallback(
+    (habitId: string, day: string) => !isChecked(habitId, day) && excuseOn(habitId, day) !== null,
+    [excuseOn, isChecked],
+  )
+
+  const excusedCount = useCallback(
+    (habitId: string, day: string) =>
+      daysIn(monthRange(monthOf(day))).filter((item) => isExcused(habitId, item)).length,
+    [isExcused],
+  )
+
+  /** As vezes que as justificativas cobrem num intervalo, com a meta dada. */
+  const coveredIn = useCallback(
+    (habitId: string, weeklyGoal: number, range: DayRange) =>
+      coveredTimes(
+        weeklyGoal,
+        range,
+        (day) => isChecked(habitId, day),
+        (day) => isExcused(habitId, day),
+      ),
+    [isChecked, isExcused],
+  )
+
+  const weekCovered = useCallback(
+    ({ id, weeklyGoal }: Habit, day: string) => coveredIn(id, weeklyGoal, weekOf(day)),
+    [coveredIn],
+  )
+
   const startedOn = data?.startedOn
 
   const monthProgress = useCallback(
     (habitId: string) => {
-      const days = daysIn({ from: monthRange(currentMonth).from, to: today })
-      // Marcar um dia de antes do cadastro adianta o começo.
+      const range = monthRange(currentMonth)
+      // Marcar ou justificar um dia de antes do cadastro adianta o começo.
       const start = startedOn?.get(habitId) ?? today
-      const from = days.find((day) => day >= start || isChecked(habitId, day)) ?? today
-      return { today, from, count: monthCount(habitId, today), doneToday: isChecked(habitId, today) }
+      const from =
+        daysIn({ from: range.from, to: today }).find(
+          (day) => day >= start || isChecked(habitId, day) || isExcused(habitId, day),
+        ) ?? today
+      return {
+        today,
+        from,
+        count: monthCount(habitId, today),
+        doneToday: isChecked(habitId, today),
+        excusedToday: isExcused(habitId, today),
+        daysOff: daysIn({ from: today, to: range.to }).filter((day) => isExcused(habitId, day)).length,
+        covered: (weeklyGoal: number) => coveredIn(habitId, weeklyGoal, { from, to: range.to }),
+      }
     },
-    [currentMonth, isChecked, monthCount, startedOn, today],
+    [coveredIn, currentMonth, isChecked, isExcused, monthCount, startedOn, today],
   )
 
   /** Roda uma gravação e conta o começo e o fim dela em `writes`. */
@@ -251,6 +320,41 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     [toast, write],
   )
 
+  const saveExcuse = useCallback(
+    (habit: Habit, input: ExcuseInput, id?: string) =>
+      write(async () => {
+        const saved = await toast.action(
+          id ? habitsApi.updateExcuse(habit.id, id, input) : habitsApi.createExcuse(habit.id, input),
+          {
+            loading: 'Salvando justificativa…',
+            success: (excuse) => `“${habit.name}” justificado: ${formatPeriod(excuse)}.`,
+            error: failure('Não foi possível salvar a justificativa.'),
+          },
+        )
+        setData((current) => {
+          if (!current) return current
+          const others = current.excuses.filter((excuse) => excuse.id !== saved.id)
+          return { ...current, excuses: [...others, saved].sort((a, b) => (a.from < b.from ? -1 : 1)) }
+        })
+      }),
+    [toast, write],
+  )
+
+  const removeExcuse = useCallback(
+    (habit: Habit, excuse: HabitExcuse) =>
+      write(async () => {
+        await toast.action(habitsApi.removeExcuse(habit.id, excuse.id), {
+          loading: 'Excluindo justificativa…',
+          success: `Justificativa de “${habit.name}” excluída.`,
+          error: failure('Não foi possível excluir a justificativa.'),
+        })
+        setData((current) =>
+          current ? { ...current, excuses: current.excuses.filter((item) => item.id !== excuse.id) } : current,
+        )
+      }),
+    [toast, write],
+  )
+
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
 
   return useMemo(
@@ -262,12 +366,37 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
       weekCount,
       monthCount,
       doneCount,
+      excuseOn,
+      excusesOf,
+      excusedCount,
+      weekCovered,
       monthProgress,
       toggle,
       save,
       remove,
+      saveExcuse,
+      removeExcuse,
       retry,
     }),
-    [status, habits, isChecked, isPending, weekCount, monthCount, doneCount, monthProgress, toggle, save, remove, retry],
+    [
+      status,
+      habits,
+      isChecked,
+      isPending,
+      weekCount,
+      monthCount,
+      doneCount,
+      excuseOn,
+      excusesOf,
+      excusedCount,
+      weekCovered,
+      monthProgress,
+      toggle,
+      save,
+      remove,
+      saveExcuse,
+      removeExcuse,
+      retry,
+    ],
   )
 }

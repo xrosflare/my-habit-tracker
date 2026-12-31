@@ -4,6 +4,7 @@ import { OidcStateEntity } from '../auth/oidc-state.entity.js';
 import { SessionEntity } from '../auth/session.entity.js';
 import type { DatabaseEnv } from '../config/env.js';
 import { HabitCheck } from '../habits/habit-check.entity.js';
+import { HabitExcuse } from '../habits/habit-excuse.entity.js';
 import { Habit } from '../habits/habit.entity.js';
 import { User } from '../users/user.entity.js';
 
@@ -21,7 +22,14 @@ export function buildDataSourceOptions(env: DatabaseEnv): DataSourceOptions {
     database: env.DB_NAME,
     ssl: env.DB_SSL ? { rejectUnauthorized: true } : false,
     uuidExtension: 'pgcrypto',
-    entities: [User, Habit, HabitCheck, SessionEntity, OidcStateEntity],
+    entities: [
+      User,
+      Habit,
+      HabitCheck,
+      HabitExcuse,
+      SessionEntity,
+      OidcStateEntity,
+    ],
     // Só as compiladas (dist/). Os testes e2e aplicam antes via `migration:run`.
     migrations: [join(import.meta.dirname, 'migrations', '*.js')],
     // Nunca sincronizar o schema automaticamente: alterações vão por migrations.

@@ -11,6 +11,8 @@ interface StampProps {
   filled?: boolean
   /** Feito no dia: o traço verde no canto. */
   done?: boolean
+  /** Justificado no dia: o sinal de pausa no canto. */
+  excused?: boolean
   size?: 'sm' | 'lg'
   /** Dica; sem ela, vale a do botão em volta. */
   title?: string
@@ -21,7 +23,7 @@ interface StampProps {
  * a inicial, para que dois hábitos não dependam só da cor. É decorativo: quem
  * usa escreve o nome.
  */
-export function Stamp({ name, color, icon, filled = true, done = false, size = 'sm', title }: StampProps) {
+export function Stamp({ name, color, icon, filled = true, done = false, excused = false, size = 'sm', title }: StampProps) {
   const Art = icon && HABIT_ICON_ART[icon].Art
 
   return (
@@ -36,6 +38,7 @@ export function Stamp({ name, color, icon, filled = true, done = false, size = '
     >
       {Art ? <Art className={styles.art} strokeWidth={2.25} /> : initialOf(name)}
       {done && <DoneMark />}
+      {excused && <PauseMark />}
     </span>
   )
 }
@@ -45,6 +48,15 @@ function DoneMark() {
   return (
     <svg className={styles.done} viewBox="0 0 24 24" data-testid="feito">
       <path d="M1.8 11.2c.6 5.6 2.9 9.6 6 9.6 4 0 9.6-6.9 14.8-17.6C16.8 10.6 11.9 14.8 9.2 14.8c-2.2 0-3.2-1.5-3.5-4.6z" />
+    </svg>
+  )
+}
+
+/** A pausa: dois traços em pé, na mesma tinta do hábito. */
+function PauseMark() {
+  return (
+    <svg className={styles.paused} viewBox="0 0 24 24" data-testid="justificado">
+      <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
     </svg>
   )
 }

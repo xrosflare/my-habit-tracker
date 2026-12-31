@@ -1,4 +1,5 @@
 import type { HabitCheck } from './habit-check.entity.js';
+import type { HabitExcuse } from './habit-excuse.entity.js';
 import type { Habit, HabitColor, HabitIcon } from './habit.entity.js';
 
 export interface HabitResponse {
@@ -12,6 +13,15 @@ export interface HabitResponse {
 export interface HabitCheckResponse {
   habitId: string;
   date: string;
+}
+
+export interface HabitExcuseResponse {
+  id: string;
+  habitId: string;
+  /** Primeiro e último dia (`AAAA-MM-DD`), com as pontas. */
+  from: string;
+  to: string;
+  reason: string;
 }
 
 export interface MonthCount {
@@ -39,4 +49,16 @@ export function toHabitResponse(habit: Habit): HabitResponse {
 
 export function toHabitCheckResponse(check: HabitCheck): HabitCheckResponse {
   return { habitId: check.habitId, date: check.date };
+}
+
+export function toHabitExcuseResponse(
+  excuse: HabitExcuse,
+): HabitExcuseResponse {
+  return {
+    id: excuse.id,
+    habitId: excuse.habitId,
+    from: excuse.from,
+    to: excuse.to,
+    reason: excuse.reason,
+  };
 }

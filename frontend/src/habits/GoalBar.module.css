@@ -1,0 +1,37 @@
+/* Quem usa pode trocar `--bar-height`, `--bar-gap` e `--bar-glow`. */
+.bar {
+  --fill: var(--ink);
+
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--bar-gap, 3px);
+  height: var(--bar-height, 0.5rem);
+}
+
+.bar > span {
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.bar > [data-on='true'] {
+  background: var(--fill);
+}
+
+/* Riscado à caneta: vale para a meta, mas não foi feito. */
+.bar > [data-excused='true'] {
+  background: repeating-linear-gradient(-45deg, var(--fill) 0 1.5px, transparent 1.5px 4px);
+  box-shadow: inset 0 0 0 1px var(--fill);
+}
+
+/* Meta completa: a barra inteira acende no verde de "tudo certo". */
+.bar[data-complete='true'] {
+  --fill: var(--ok-mark);
+}
+
+.bar[data-complete='true'] > [data-on='true'] {
+  background: var(--ok);
+  box-shadow:
+    inset 0 0 0 1px var(--ok-mark),
+    var(--bar-glow, 0 0 transparent);
+}

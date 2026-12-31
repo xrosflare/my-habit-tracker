@@ -1,4 +1,4 @@
-import type { Habit } from '../api/types'
+import type { Habit, HabitExcuse } from '../api/types'
 import { Sheet, SheetArrow } from '../components/Sheet'
 import sheet from '../components/Sheet.module.css'
 import {
@@ -36,12 +36,21 @@ interface MonthSheetProps {
   onOpenDay: (day: string) => void
 }
 
-/** A folha do mês: cada dia mostra os carimbos dos hábitos feitos e abre a lista para marcar. */
+/** A folha do mês: cada dia mostra os carimbos dos hábitos feitos e justificados e abre a lista para marcar. */
 export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }: MonthSheetProps) {
   const days = daysIn(monthRange(month))
   const isCurrent = month === monthOf(today)
   const previous = addMonths(month, -1)
   const next = addMonths(month, 1)
+
+  function excusedOn(day: string): ExcusedHabit[] {
+    // Sem as marcas do mês, um dia feito passaria por justificado.
+    if (calendar.status !== 'ready') return []
+    return (calendar.habits ?? []).flatMap((habit) => {
+      const excuse = calendar.isChecked(habit.id, day) ? null : calendar.excuseOn(habit.id, day)
+      return excuse ? [{ habit, excuse }] : []
+    })
+  }
 
   return (
     <Sheet
@@ -99,6 +108,7 @@ export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }:
               done={(calendar.habits ?? [])
                 .filter((habit) => calendar.isChecked(habit.id, day))
                 .map((habit) => ({ habit, count: calendar.doneCount(habit.id, day) }))}
+              excused={excusedOn(day)}
               onOpen={() => onOpenDay(day)}
             />
           </li>
@@ -120,19 +130,34 @@ interface DoneHabit {
   count: DoneCount | null
 }
 
+interface ExcusedHabit {
+  habit: Habit
+  excuse: HabitExcuse
+}
+
 interface DayProps {
   day: string
   isToday: boolean
   /** Por que o dia não abre; `null` se abre. */
   blocked: string | null
   done: DoneHabit[]
+  excused: ExcusedHabit[]
   onOpen: () => void
 }
 
-function Day({ day, isToday, blocked, done, onOpen }: DayProps) {
-  const shown = done.length > MAX_STAMPS ? done.slice(0, MAX_STAMPS - 1) : done
-  const hidden = done.slice(shown.length)
-  const summary = done.length > 0 ? `Feito: ${done.map(({ habit }) => habit.name).join(', ')}` : 'Nada marcado'
+function Day({ day, isToday, blocked, done, excused, onOpen }: DayProps) {
+  // Os feitos vêm primeiro: no aperto, são os que ficam à vista.
+  const total = done.length + excused.length
+  const room = total > MAX_STAMPS ? MAX_STAMPS - 1 : total
+  const shownDone = done.slice(0, room)
+  const shownExcused = excused.slice(0, room - shownDone.length)
+  const hiddenDone = done.slice(shownDone.length)
+  const hiddenExcused = excused.slice(shownExcused.length)
+  const names = (items: { habit: Habit }[]) => items.map(({ habit }) => habit.name).join(', ')
+  const summary = [
+    done.length > 0 && `Feito: ${names(done)}`,
+    excused.length > 0 && `Justificado: ${names(excused)}`,
+  ].filter(Boolean)
 
   return (
     <button
@@ -141,16 +166,16 @@ function Day({ day, isToday, blocked, done, onOpen }: DayProps) {
       title={`${isToday ? 'Hoje, ' : ''}${formatDay(day)}: ${blocked ?? 'abrir para marcar os hábitos'}`}
       disabled={blocked !== null}
       aria-current={isToday ? 'date' : undefined}
-      aria-label={`${formatDay(day)}, ${formatWeekday(day)}. ${summary}`}
+      aria-label={`${formatDay(day)}, ${formatWeekday(day)}. ${summary.join('. ') || 'Nada marcado'}`}
       onClick={onOpen}
     >
       <span className={styles.number}>
         {Number(day.slice(8))}
         {isToday && <PenCircle />}
       </span>
-      {done.length > 0 && (
+      {total > 0 && (
         <span className={styles.stamps}>
-          {shown.map(({ habit, count }) => (
+          {shownDone.map(({ habit, count }) => (
             <Stamp
               key={habit.id}
               name={habit.name}
@@ -164,14 +189,32 @@ function Day({ day, isToday, blocked, done, onOpen }: DayProps) {
               }
             />
           ))}
-          {hidden.length > 0 && (
+          {shownExcused.map(({ habit, excuse }) => (
+            <Stamp
+              key={habit.id}
+              name={habit.name}
+              color={habit.color}
+              icon={habit.icon}
+              filled={false}
+              excused
+              title={`“${habit.name}”, ${formatDay(day)}: justificado. ${excuse.reason}`}
+            />
+          ))}
+          {total > room && (
             <span
               className={styles.more}
-              title={`Feitos também: ${hidden
-                .map(({ habit, count }) => `“${habit.name}”${count ? ` (${describeDone(count, day)})` : ''}`)
-                .join(', ')}`}
+              title={[
+                hiddenDone.length > 0 &&
+                  `Feitos também: ${hiddenDone
+                    .map(({ habit, count }) => `“${habit.name}”${count ? ` (${describeDone(count, day)})` : ''}`)
+                    .join(', ')}`,
+                hiddenExcused.length > 0 &&
+                  `Justificados${hiddenDone.length > 0 ? '' : ' também'}: ${hiddenExcused.map(({ habit }) => `“${habit.name}”`).join(', ')}`,
+              ]
+                .filter(Boolean)
+                .join('. ')}
             >
-              +{hidden.length}
+              +{total - room}
             </span>
           )}
         </span>

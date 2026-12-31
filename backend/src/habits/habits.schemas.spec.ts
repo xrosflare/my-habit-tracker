@@ -144,6 +144,14 @@ describe('checksQuerySchema', () => {
     ).toEqual(['Consulte no máximo 62 dias por vez']);
   });
 
+  it('com a data errada, diz só isso, sem comparar as duas', () => {
+    expect(
+      messages(
+        checksQuerySchema.safeParse({ from: 'ontem', to: '2026-12-01' }),
+      ),
+    ).toEqual(['Informe a data como AAAA-MM-DD']);
+  });
+
   it('recusa intervalo invertido', () => {
     expect(
       messages(

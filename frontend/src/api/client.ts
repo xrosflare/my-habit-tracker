@@ -1,4 +1,4 @@
-import type { Habit, HabitCheck, HabitHistory, HabitInput, User } from './types'
+import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, User } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
 
@@ -111,6 +111,7 @@ export const devApi = {
 
 const habitPath = (id: string) => `/habits/${encodeURIComponent(id)}`
 const checkPath = (id: string, date: string) => `${habitPath(id)}/checks/${encodeURIComponent(date)}`
+const excusePath = (id: string, excuseId: string) => `${habitPath(id)}/excuses/${encodeURIComponent(excuseId)}`
 
 export const habitsApi = {
   list: () => request<Habit[]>('/habits'),
@@ -124,4 +125,12 @@ export const habitsApi = {
     request<HabitCheck[]>(`/habits/checks?${new URLSearchParams({ from, to }).toString()}`),
   check: (id: string, date: string) => request<void>(checkPath(id, date), { method: 'PUT' }),
   uncheck: (id: string, date: string) => request<void>(checkPath(id, date), { method: 'DELETE' }),
+  /** Todas as justificativas, de todos os hábitos, da mais antiga à mais nova. */
+  excuses: () => request<HabitExcuse[]>('/habits/excuses'),
+  createExcuse: (id: string, data: ExcuseInput) =>
+    request<HabitExcuse>(`${habitPath(id)}/excuses`, { method: 'POST', json: data }),
+  updateExcuse: (id: string, excuseId: string, data: ExcuseInput) =>
+    request<HabitExcuse>(excusePath(id, excuseId), { method: 'PUT', json: data }),
+  removeExcuse: (id: string, excuseId: string) =>
+    request<void>(excusePath(id, excuseId), { method: 'DELETE' }),
 }

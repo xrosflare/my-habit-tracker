@@ -6,6 +6,7 @@ naquela área. Como registrar uma nova: [README.md](README.md).
 ## Backend
 
 - [`upsert` altera o objeto](backend-upsert-altera-o-objeto.md): `upsert`, `insert` e `save` do TypeORM escrevem no objeto recebido; se ele continua em uso (constante, cache), passe uma cópia.
+- [`refine` com campo inválido](backend-zod-refine-roda-com-campo-invalido.md): no Zod 4, erro de formato não interrompe a validação; campo que um `refine` do objeto compara leva `abort: true`, e o teste espera a lista exata de mensagens.
 
 ## Frontend
 
@@ -19,6 +20,7 @@ naquela área. Como registrar uma nova: [README.md](README.md).
 
 - [e2e em paralelo no mesmo banco](testes-e2e-paralelo-mesmo-banco.md): arquivos que dividem o banco rodam um por vez; o mesmo commit verde numa branch e vermelho em outra é interferência entre testes, não azar.
 - [Espera frouxa no roteiro de navegador](testes-espera-frouxa-no-roteiro-de-navegador.md): espere por algo que só existe depois da ação, no próprio item; falha intermitente se confirma atrasando a API, não repetindo.
+- [`elementFromPoint` e janela aberta](testes-elementfrompoint-ignora-o-aviso.md): ele pula o que está inerte e diz que o aviso sumiu; o que está à vista se confere por foto.
 
 ## Git e ferramentas
 

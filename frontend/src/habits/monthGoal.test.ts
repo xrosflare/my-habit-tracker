@@ -7,6 +7,9 @@ const on = (today: string, count = 0, rest: Partial<MonthProgress> = {}): MonthP
   from: `${today.slice(0, 7)}-01`,
   count,
   doneToday: false,
+  excusedToday: false,
+  daysOff: 0,
+  covered: () => 0,
   ...rest,
 })
 
@@ -69,7 +72,40 @@ describe('A faixa', () => {
   })
 })
 
+describe('As justificativas', () => {
+  it('cobrem a vez que faltou, sem mudar a meta', () => {
+    expect(monthGoal(5, on('2026-12-30', 15, { covered: () => 2 }))).toMatchObject({
+      target: 22,
+      covered: 2,
+      percent: 77,
+      tier: 'push',
+    })
+  })
+
+  it('completam a meta, mas não passam dela', () => {
+    expect(monthGoal(5, on('2026-12-30', 20, { covered: () => 5 }))).toMatchObject({
+      covered: 2,
+      percent: 100,
+      tier: 'done',
+    })
+  })
+
+  it('com a meta já batida, não somam nada', () => {
+    expect(monthGoal(5, on('2026-12-30', 23, { covered: () => 5 }))).toMatchObject({ covered: 0, percent: 104 })
+  })
+
+  it('valem para a meta marcada na janela, não para a salva', () => {
+    const progress = on('2026-12-30', 0, { covered: (weeklyGoal) => weeklyGoal })
+    expect([1, 3].map((goal) => monthGoal(goal, progress).covered)).toEqual([1, 3])
+  })
+})
+
 describe('Os dias que restam', () => {
+  it('dia justificado não conta: nele não dá para fazer', () => {
+    expect(monthGoal(5, on('2026-12-29', 0, { daysOff: 2 })).daysLeft).toBe(1)
+    expect(monthGoal(5, on('2026-12-30', 0, { excusedToday: true, daysOff: 2 })).daysLeft).toBe(0)
+  })
+
   it('hoje conta se ainda falta fazer', () => {
     expect(monthGoal(5, on('2026-12-29')).daysLeft).toBe(3)
     expect(monthGoal(5, on('2026-12-29', 1, { doneToday: true })).daysLeft).toBe(2)

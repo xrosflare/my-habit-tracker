@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { HABIT_COLORS, type Habit } from '../api/types'
 import { DayDialog } from '../habits/DayDialog'
+import { ExcuseDialog } from '../habits/ExcuseDialog'
 import { HabitDialog } from '../habits/HabitDialog'
 import { MonthSheet } from '../habits/MonthSheet'
 import { useHabitCalendar } from '../habits/useHabitCalendar'
@@ -18,6 +19,8 @@ export function CalendarPage() {
   const today = useToday()
   const [params, setParams] = useSearchParams()
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
+  // Abre por cima da lista do dia, que continua lá quando ela fecha.
+  const [excusing, setExcusing] = useState<{ habit: Habit; day: string } | null>(null)
   useDocumentTitle()
 
   // Mês inválido ou que ainda não chegou na URL: mostra o atual.
@@ -30,6 +33,7 @@ export function CalendarPage() {
 
   const closeDialog = () => setDialog(null)
   const openNew = () => setDialog({ kind: 'habit' })
+  const openExcuse = (habit: Habit, day: string) => setExcusing({ habit, day })
 
   // A primeira cor ainda sem uso; com todas usadas, recomeça a lista.
   const used = new Set(habits?.map((habit) => habit.color))
@@ -67,6 +71,7 @@ export function CalendarPage() {
             calendar={calendar}
             onNew={openNew}
             onEdit={(habit) => setDialog({ kind: 'habit', habit })}
+            onExcuse={openExcuse}
           />
         ) : (
           calendar.status === 'loading' && <p className="page-status">Carregando hábitos…</p>
@@ -80,6 +85,7 @@ export function CalendarPage() {
           calendar={calendar}
           onClose={closeDialog}
           onNew={openNew}
+          onExcuse={openExcuse}
         />
       )}
       {dialog?.kind === 'habit' && (
@@ -90,6 +96,16 @@ export function CalendarPage() {
           onSave={calendar.save}
           onRemove={calendar.remove}
           onClose={closeDialog}
+        />
+      )}
+      {excusing && (
+        <ExcuseDialog
+          habit={excusing.habit}
+          day={excusing.day}
+          excuses={calendar.excusesOf(excusing.habit.id)}
+          onSave={calendar.saveExcuse}
+          onRemove={calendar.removeExcuse}
+          onClose={() => setExcusing(null)}
         />
       )}
     </main>

@@ -12,6 +12,18 @@ export const GREETINGS: Record<Tier, string> = {
   done: 'Meta do mês batida',
 }
 
+/** A meta completa com a ajuda das justificativas: não foi batida, mas também não foi perdida. */
+export const KEPT = {
+  greeting: 'Meta do mês mantida',
+  cheer: 'Os imprevistos não dependiam de você. O que dependia, você fez.',
+}
+
+/** Hoje está justificado: não é dia de cobrar nem de pedir pressa. */
+export const PAUSED = {
+  greeting: 'Pausa justificada',
+  cheer: 'Hoje não dependia de você. A meta espera a sua volta.',
+}
+
 type Cheers = Record<Tier, string>
 
 /*
@@ -187,11 +199,14 @@ export const cheerFor = (icon: HabitIcon | null, tier: Tier): string => (icon ? 
 
 /**
  * O que falta, sem prometer o que não cabe mais no mês: com menos dias do que
- * vezes, diz até onde ainda dá para chegar.
+ * vezes, diz até onde ainda dá para chegar. O que as justificativas cobrem não falta.
  */
-export function closing({ target, tier, daysLeft }: MonthGoal, count: number, month: string): string {
+export function closing({ target, covered, tier, daysLeft }: MonthGoal, count: number, month: string): string {
   const name = formatMonth(month)
-  const missing = target - count
+  const missing = target - count - covered
+  if (missing === 0 && covered > 0) {
+    return `Você fez ${count}, e as justificativas cobrem ${covered === 1 ? 'a que faltou' : `as ${covered} que faltaram`}.`
+  }
   if (missing === 0) return `Os 100% de ${name} são seus.`
   if (missing < 0) return `Já ${missing === -1 ? 'é' : 'são'} ${-missing} além da meta de ${name}.`
   if (daysLeft === 0) return `${capitalize(name)} fecha com ${count}. Em ${formatMonth(addMonths(month, 1))}, a conta recomeça.`
