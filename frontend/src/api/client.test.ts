@@ -36,6 +36,26 @@ describe('cliente da API', () => {
     ])
   })
 
+  it('monta as rotas das justificativas, com o corpo em JSON', async () => {
+    const excuse = { reason: 'Faltou luz', from: '2026-12-30', to: '2026-12-31' }
+    const fetchMock = stubFetch(() => json(200, { id: 'e1', habitId: 'h1', ...excuse }))
+
+    await habitsApi.excuses()
+    await habitsApi.createExcuse('h1', excuse)
+    await habitsApi.updateExcuse('h1', 'e1', excuse)
+    fetchMock.mockImplementation(async () => new Response(null, { status: 204 }))
+    await expect(habitsApi.removeExcuse('h1', 'e1')).resolves.toBeUndefined()
+
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => [`${init?.method ?? 'GET'} ${String(url)}`, init?.body]),
+    ).toEqual([
+      ['GET /api/habits/excuses', undefined],
+      ['POST /api/habits/h1/excuses', JSON.stringify(excuse)],
+      ['PUT /api/habits/h1/excuses/e1', JSON.stringify(excuse)],
+      ['DELETE /api/habits/h1/excuses/e1', undefined],
+    ])
+  })
+
   it('consulta as marcas de um intervalo', async () => {
     const fetchMock = stubFetch(() => json(200, []))
 

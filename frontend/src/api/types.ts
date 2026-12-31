@@ -69,6 +69,19 @@ export interface HabitHistory extends Habit {
   months: { month: string; count: number }[]
 }
 
+/** Por que o hábito não pôde ser feito, do primeiro ao último dia, com as pontas. */
+export interface ExcuseInput {
+  reason: string
+  from: string
+  to: string
+}
+
+/** Uma justificativa salva. As de um hábito nunca se cruzam: cada dia tem no máximo uma. */
+export interface HabitExcuse extends ExcuseInput {
+  id: string
+  habitId: string
+}
+
 /** Um dia (`AAAA-MM-DD`) em que o hábito foi feito. */
 export interface HabitCheck {
   habitId: string

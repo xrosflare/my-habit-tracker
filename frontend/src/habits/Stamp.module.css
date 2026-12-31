@@ -35,7 +35,8 @@
 
 /* O traço de feito sai um pouco do carimbo, por cima do vizinho; o contorno na
    cor da folha o separa da tinta. */
-.done {
+.done,
+.paused {
   position: absolute;
   z-index: 1;
   right: -28%;
@@ -43,11 +44,18 @@
   width: 72%;
   height: 72%;
   overflow: visible;
-  fill: var(--ok-mark);
   stroke: var(--sheet);
   stroke-width: 4;
   stroke-linejoin: round;
   paint-order: stroke;
+}
+
+.done {
+  fill: var(--ok-mark);
+}
+
+.paused {
+  fill: var(--tint);
 }
 
 /* No carimbo grande, o de marcar, ele entra crescendo a partir da base, como quem risca. */
