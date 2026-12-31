@@ -103,6 +103,14 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
   semana em que caiu: sete dias parados num hábito de uma vez por semana cobrem uma.
   Dia marcado como feito é só feito, mesmo dentro de uma justificativa.
 - Meta completa com a ajuda de justificativas é "mantida", nunca "batida".
+- Troca (`habit_swaps`): o que foi feito no lugar, uma por dia de justificativa, nunca em
+  dia futuro. **Só dá nome ao dia**: não muda a meta coberta nem as vezes feitas. Some com
+  a justificativa, ou quando ela deixa de cobrir o dia.
+- Trocar por outro hábito da pessoa marca esse hábito na mesma transação; desfazer não
+  desmarca. A troca guarda o nome dele, que fica se o hábito for excluído.
+- As sugestões da janela são por imagem do hábito (`src/habits/swaps.ts`). Imagem nova
+  entra lá, ou fica sem sugestão de propósito, como remédio e "não fumar": nada os
+  substitui.
 - O servidor não sabe o fuso da pessoa: aceita marcar até o dia seguinte em
   UTC. Quem bloqueia o futuro com exatidão é o frontend.
 

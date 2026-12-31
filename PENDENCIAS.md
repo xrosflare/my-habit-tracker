@@ -63,7 +63,7 @@ Nada pendente.
   (2026-12-26).
 - [ ] **Justificativas na visão do ano** (frontend, backend). O ano mostra só as vezes
   feitas: um mês com treino suspenso parece um mês fraco. Mostrar os dias justificados
-  ao lado, em `YearPage`. *Origem:* justificativas (2026-12-30).
+  e as trocas ao lado, em `YearPage`. *Origem:* justificativas (2026-12-30).
 - [ ] **Campo de data no Safari de verdade** (frontend). O WebKit do Playwright no
   Windows mostra `2026-12-30` numa caixa de texto, sem o calendário que o Safari abre.
   Conferir num iPhone a escolha dos dias, em `ExcuseDialog.tsx`. *Origem:*
