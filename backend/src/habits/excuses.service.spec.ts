@@ -1,11 +1,18 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { Not, type EntityManager, type Repository } from 'typeorm';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Between, In, Not, type EntityManager, type Repository } from 'typeorm';
 import {
   EXCUSE_NOT_FOUND,
   excuseOverlap,
   ExcusesService,
+  SWAP_ITSELF,
+  SWAP_OUTSIDE,
 } from './excuses.service.js';
 import { HabitExcuse } from './habit-excuse.entity.js';
+import { HabitSwap } from './habit-swap.entity.js';
 import { Habit } from './habit.entity.js';
 import { HABIT_NOT_FOUND } from './habits.service.js';
 
@@ -18,18 +25,38 @@ const dto = {
   from: '2026-12-30',
   to: '2027-01-05',
 };
-const response = { id: EXCUSE, habitId: HABIT, ...dto };
+const response = { id: EXCUSE, habitId: HABIT, ...dto, swaps: [] };
 const saved = (): HabitExcuse =>
   ({
-    ...response,
+    id: EXCUSE,
+    habitId: HABIT,
+    ...dto,
+    swaps: [],
     createdAt: new Date(),
     updatedAt: new Date(),
-  }) as HabitExcuse;
+  }) as unknown as HabitExcuse;
+
+const OTHER = 'habito-2';
+const swap = {
+  date: '2026-12-30',
+  activity: 'Pular corda',
+  otherHabitId: null,
+};
 
 function setup() {
+  const insert = {
+    insert: vi.fn().mockReturnThis(),
+    into: vi.fn().mockReturnThis(),
+    values: vi.fn().mockReturnThis(),
+    orIgnore: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue(undefined),
+  };
   const manager = {
     findOne: vi.fn().mockResolvedValue({ id: HABIT }),
     findOneBy: vi.fn().mockResolvedValue(null),
+    find: vi.fn().mockResolvedValue([]),
+    insert: vi.fn().mockResolvedValue(undefined),
+    createQueryBuilder: vi.fn(() => insert),
     create: vi.fn((_entity: unknown, data: object) => data),
     save: vi.fn(async (data: object) => ({ id: EXCUSE, ...data })),
     delete: vi.fn().mockResolvedValue({ affected: 1 }),
@@ -44,7 +71,7 @@ function setup() {
   const service = new ExcusesService(
     excuses as unknown as Repository<HabitExcuse>,
   );
-  return { service, excuses, manager };
+  return { service, excuses, manager, insert };
 }
 
 describe('ExcusesService', () => {
@@ -123,6 +150,122 @@ describe('ExcusesService', () => {
       HabitExcuse,
       expect.objectContaining({ habitId: HABIT, id: Not(EXCUSE) }),
     );
+  });
+
+  it('encurtar a justificativa apaga as trocas dos dias que saíram', async () => {
+    const { service, manager } = setup();
+    manager.findOneBy.mockResolvedValueOnce(saved()).mockResolvedValue(null);
+
+    await service.update(USER, HABIT, EXCUSE, { ...dto, to: '2027-01-02' });
+
+    expect(manager.delete).toHaveBeenCalledExactlyOnceWith(HabitSwap, {
+      excuseId: EXCUSE,
+      date: Not(Between('2026-12-30', '2027-01-02')),
+    });
+  });
+
+  it('troca por uma atividade escrita, no lugar da troca que o dia tinha', async () => {
+    const { service, manager, insert } = setup();
+    manager.findOneBy.mockResolvedValue(saved());
+    manager.find.mockResolvedValue([{ excuseId: EXCUSE, ...swap }]);
+
+    await expect(
+      service.setSwaps(USER, HABIT, EXCUSE, {
+        dates: [swap.date],
+        activity: swap.activity,
+      }),
+    ).resolves.toEqual({ ...response, swaps: [swap] });
+
+    expect(manager.delete).toHaveBeenCalledWith(HabitSwap, {
+      excuseId: EXCUSE,
+      date: In([swap.date]),
+    });
+    expect(manager.insert).toHaveBeenCalledWith(HabitSwap, [
+      { excuseId: EXCUSE, ...swap },
+    ]);
+    // Uma atividade solta não mexe em hábito nenhum.
+    expect(insert.execute).not.toHaveBeenCalled();
+  });
+
+  it('troca por outro hábito da pessoa: guarda o nome e marca o dia nele', async () => {
+    const { service, manager, insert } = setup();
+    manager.findOneBy.mockResolvedValue(saved());
+    manager.findOne
+      .mockResolvedValueOnce({ id: HABIT })
+      .mockResolvedValueOnce({ id: OTHER, name: 'Academia' });
+
+    await service.setSwaps(USER, HABIT, EXCUSE, {
+      dates: ['2026-12-30', '2026-12-31'],
+      otherHabitId: OTHER,
+    });
+
+    expect(manager.findOne).toHaveBeenLastCalledWith(
+      Habit,
+      expect.objectContaining({ where: { id: OTHER, userId: USER } }),
+    );
+    expect(manager.insert).toHaveBeenCalledWith(
+      HabitSwap,
+      ['2026-12-30', '2026-12-31'].map((date) => ({
+        excuseId: EXCUSE,
+        date,
+        activity: 'Academia',
+        otherHabitId: OTHER,
+      })),
+    );
+    expect(insert.values).toHaveBeenCalledWith([
+      { habitId: OTHER, date: '2026-12-30' },
+      { habitId: OTHER, date: '2026-12-31' },
+    ]);
+    expect(insert.orIgnore).toHaveBeenCalled();
+  });
+
+  it('desfazer a troca só apaga: nenhum hábito é desmarcado', async () => {
+    const { service, manager, insert } = setup();
+    manager.findOneBy.mockResolvedValue(saved());
+
+    await service.setSwaps(USER, HABIT, EXCUSE, { dates: [swap.date] });
+
+    expect(manager.delete).toHaveBeenCalledExactlyOnceWith(
+      HabitSwap,
+      expect.anything(),
+    );
+    expect(manager.insert).not.toHaveBeenCalled();
+    expect(insert.execute).not.toHaveBeenCalled();
+  });
+
+  it('recusa trocar dia de fora da justificativa ou pelo próprio hábito', async () => {
+    const { service, manager } = setup();
+    manager.findOneBy.mockResolvedValue(saved());
+
+    await expect(
+      service.setSwaps(USER, HABIT, EXCUSE, {
+        dates: ['2026-12-30', '2026-12-29'],
+        activity: 'Pular corda',
+      }),
+    ).rejects.toEqual(new BadRequestException(SWAP_OUTSIDE));
+    await expect(
+      service.setSwaps(USER, HABIT, EXCUSE, {
+        dates: ['2026-12-30'],
+        otherHabitId: HABIT,
+      }),
+    ).rejects.toEqual(new BadRequestException(SWAP_ITSELF));
+    expect(manager.delete).not.toHaveBeenCalled();
+  });
+
+  it('trocar pelo hábito de outra pessoa responde 404, sem apagar a troca que havia', async () => {
+    const { service, manager } = setup();
+    manager.findOneBy.mockResolvedValue(saved());
+    manager.findOne
+      .mockResolvedValueOnce({ id: HABIT })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      service.setSwaps(USER, HABIT, EXCUSE, {
+        dates: ['2026-12-30'],
+        otherHabitId: 'de-outra-pessoa',
+      }),
+    ).rejects.toEqual(new NotFoundException(HABIT_NOT_FOUND));
+    expect(manager.delete).not.toHaveBeenCalled();
   });
 
   it('justificativa que não é deste hábito responde 404', async () => {

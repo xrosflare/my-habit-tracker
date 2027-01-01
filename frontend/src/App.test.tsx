@@ -838,6 +838,7 @@ describe('Justificativas', () => {
     reason: REASON,
     from: '2026-12-30',
     to: '2027-01-05',
+    swaps: [],
   }
   const server = (rest: Parameters<typeof fakeServer>[0] = {}) =>
     fakeServer({ habits: [MUAY_THAI], checks: { [MUAY_THAI.id]: TRAINED }, ...rest })
@@ -846,6 +847,9 @@ describe('Justificativas', () => {
   // O campo de data do jsdom só aceita o valor inteiro, não tecla a tecla.
   const setDay = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
   const save = () => screen.getByRole('button', { name: 'Salvar justificativa' })
+  /** A janela que pergunta pela troca, aberta logo depois de justificar. */
+  const swapDialog = () => screen.findByRole('dialog', { name: 'Trocou por algo?' })
+  const nothing = () => screen.getByRole('button', { name: 'Não troquei por nada' })
 
   beforeEach(() => {
     vi.setSystemTime(new Date(2026, 11, 30, 12))
@@ -864,6 +868,8 @@ describe('Justificativas', () => {
     setDay('Último dia', '2027-01-05')
     expect(dialog()).toHaveTextContent('7 dias: 30 de dezembro a 5 de janeiro.')
     await user.click(save())
+    expect(await swapDialog()).toBeVisible()
+    await user.click(nothing())
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls('POST')).toEqual([
@@ -955,6 +961,8 @@ describe('Justificativas', () => {
     expect(within(excuse).getByLabelText('Primeiro dia')).toHaveValue('2026-12-23')
     await user.type(within(excuse).getByLabelText('O que aconteceu?'), 'Faltou luz')
     await user.click(save())
+    await swapDialog()
+    await user.click(nothing())
 
     await waitFor(() => expect(screen.getAllByRole('dialog')).toEqual([list]))
     expect(within(list).getByRole('checkbox')).toHaveTextContent('Justificado: Faltou luz')
@@ -1054,6 +1062,263 @@ describe('Justificativas', () => {
     expect(habitRow(/^Muay thai/)).not.toHaveTextContent('justificad')
   })
 
+  describe('Troca por outra atividade', () => {
+    const GYM_TOO: Habit = { ...GYM, id: 'h-extra', name: 'Musculação' }
+    const swapButton = () => screen.getByRole('button', { name: /^Troc(ou|ado) por .*Muay thai$/ })
+    const saveSwap = () => screen.getByRole('button', { name: 'Salvar troca' })
+    const text = () => screen.getByRole('textbox')
+    const swapped = (activity: string, date = '2026-12-30', otherHabitId: string | null = null): HabitExcuse => ({
+      ...SUSPENDED,
+      swaps: [{ date, activity, otherHabitId }],
+    })
+    const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    it('ao justificar, pergunta pela troca e sugere atividades do mesmo tipo', async () => {
+      const { calls } = server()
+      const user = await openCalendar()
+      await user.click(justify())
+      await user.type(screen.getByLabelText('O que aconteceu?'), REASON)
+      setDay('Último dia', '2027-01-05')
+      await user.click(save())
+
+      const window = await swapDialog()
+      // Dos sete dias, só hoje já chegou: não há o que escolher.
+      expect(window).toHaveTextContent('Muay thai não deu para fazer em 30 de dezembro.')
+      expect(within(window).queryByRole('checkbox')).not.toBeInTheDocument()
+      expect(within(window).getByLabelText('Corrida no parque')).toBeInTheDocument()
+      await user.click(within(window).getByLabelText('Academia'))
+      await user.click(saveSwap())
+      await closed()
+
+      expect(calls('PUT')).toEqual([
+        {
+          path: `/api/habits/${MUAY_THAI.id}/excuses/e-1/swaps`,
+          body: { dates: ['2026-12-30'], activity: 'Academia' },
+        },
+      ])
+      // Cobre a meta com o nome da troca, e as vezes feitas não sobem.
+      const row = habitRow(/^Muay thai/)
+      expect(row).toHaveTextContent('2 de 5, meta mantida')
+      expect(row).toHaveTextContent('15 vezes em dezembro')
+      expect(row).toHaveTextContent('2 dias justificados')
+      expect(row).toHaveTextContent('1 troca')
+      expect(row).toHaveAttribute('aria-checked', 'false')
+      expect(swapButton()).toHaveTextContent('Trocado por Academia')
+      const [, toast] = toasts()
+      expect(toast).toHaveTextContent('“Muay thai” trocado por “Academia” em 30 de dezembro.')
+      expect(toast).toHaveAttribute('data-kind', 'success')
+    })
+
+    it('no calendário, o dia trocado tem sinal próprio e diz pelo quê', async () => {
+      server({ excuses: [swapped('Pular corda')] })
+      await openCalendar()
+
+      expect(dayButton('30 de dezembro')).toHaveAccessibleName(
+        '30 de dezembro, quarta-feira. Trocado: Muay thai por Pular corda',
+      )
+      expect(within(dayButton('30 de dezembro')).getByTestId('trocado')).toBeInTheDocument()
+      expect(within(dayButton('30 de dezembro')).queryByTestId('justificado')).not.toBeInTheDocument()
+      expect(within(dayButton('31 de dezembro')).getByTestId('justificado')).toBeInTheDocument()
+    })
+
+    it('por outro hábito da pessoa: ele também fica feito no dia', async () => {
+      const { calls } = server({ habits: [MUAY_THAI, READING, GYM_TOO], excuses: [SUSPENDED] })
+      const user = await openCalendar()
+      await user.click(swapButton())
+
+      // O hábito do mesmo assunto vem na frente da Leitura.
+      const mine = screen.getByRole('group', { name: 'Foi outro hábito seu?' })
+      const [first, second] = within(mine).getAllByRole('radio')
+      expect(first).toHaveAccessibleName('Musculação')
+      expect(second).toHaveAccessibleName('Leitura')
+      expect(mine).toHaveAccessibleDescription('Ele também fica marcado como feito no dia.')
+      await user.click(within(mine).getByLabelText('Musculação'))
+      await user.click(saveSwap())
+      await closed()
+
+      expect(calls('PUT')[0].body).toEqual({ dates: ['2026-12-30'], otherHabitId: GYM_TOO.id })
+      expect(habitRow(/^Musculação/)).toBeChecked()
+      expect(habitRow(/^Musculação/)).toHaveTextContent('1 vez em dezembro')
+      expect(habitRow(/^Muay thai/)).not.toBeChecked()
+      expect(swapButton()).toHaveTextContent('Trocado por Musculação')
+      expect(toasts()[0]).toHaveTextContent('“Musculação” também foi marcado como feito.')
+    })
+
+    it('o que a pessoa escreve vale no lugar da sugestão que ela tinha escolhido', async () => {
+      const { calls } = server({ excuses: [SUSPENDED] })
+      const user = await openCalendar()
+      await user.click(swapButton())
+
+      await user.click(screen.getByLabelText('Natação'))
+      await user.type(text(), ' Jogo de futebol ')
+      expect(screen.getByLabelText('Natação')).not.toBeChecked()
+      await user.click(saveSwap())
+      await closed()
+
+      expect(calls('PUT')[0].body).toEqual({ dates: ['2026-12-30'], activity: 'Jogo de futebol' })
+    })
+
+    it.each([
+      ['uma sugestão', swapped('Natação'), () => screen.getByLabelText('Natação')],
+      ['um hábito', swapped('Nome antigo', '2026-12-30', GYM_TOO.id), () => screen.getByLabelText('Musculação')],
+    ])('ao abrir de novo, %s vem escolhida', async (_, excuse, option) => {
+      server({ habits: [MUAY_THAI, GYM_TOO], excuses: [excuse] })
+      const user = await openCalendar()
+      await user.click(swapButton())
+
+      expect(option()).toBeChecked()
+      expect(text()).toHaveValue('')
+    })
+
+    it('ao abrir de novo, o que foi escrito volta para o campo', async () => {
+      server({ excuses: [swapped('Jogo de futebol')] })
+      const user = await openCalendar()
+      await user.click(swapButton())
+
+      expect(text()).toHaveValue('Jogo de futebol')
+      expect(screen.queryByRole('radio', { checked: true })).not.toBeInTheDocument()
+    })
+
+    it('vários dias que já passaram: marca todos de uma vez, menos os feitos', async () => {
+      // Dia 29 foi feito: não entra na lista.
+      const { calls } = server({ excuses: [{ ...SUSPENDED, from: '2026-12-27' }], checks: { [MUAY_THAI.id]: ['2026-12-29'] } })
+      const user = await openCalendar()
+      await user.click(swapButton())
+
+      const days = screen.getAllByRole('checkbox', { name: /^\d\d\/12$/ })
+      expect(days.map((day) => day.closest('label')?.textContent)).toEqual(['27/12', '28/12', '30/12'])
+      expect(days.map((day) => (day as HTMLInputElement).checked)).toEqual([false, false, true])
+      await user.click(days[0])
+      await user.click(screen.getByLabelText('Caminhada'))
+      await user.click(saveSwap())
+      await closed()
+
+      expect(calls('PUT')[0].body).toEqual({ dates: ['2026-12-27', '2026-12-30'], activity: 'Caminhada' })
+      expect(habitRow(/^Muay thai/)).toHaveTextContent('2 trocas')
+      expect(toasts()[0]).toHaveTextContent('“Muay thai” trocado por “Caminhada” em 2 dias.')
+    })
+
+    it('a lista do dia deixa responder depois, no dia que passou', async () => {
+      const { calls } = server({ excuses: [{ ...SUSPENDED, from: '2026-12-21', to: '2026-12-21' }] })
+      const user = await openCalendar()
+      await user.click(dayButton('21 de dezembro'))
+      const list = dialog()
+      await user.click(within(list).getByRole('button', { name: /^Trocou por algo/ }))
+      await user.click(screen.getByLabelText('Bicicleta'))
+      await user.click(saveSwap())
+
+      await waitFor(() => expect(screen.getAllByRole('dialog')).toEqual([list]))
+      expect(within(list).getByRole('button', { name: /^Trocado por Bicicleta/ })).toBeVisible()
+      expect(calls('PUT')[0].body).toEqual({ dates: ['2026-12-21'], activity: 'Bicicleta' })
+    })
+
+    it('"Não troquei por nada" desfaz a troca, e a justificativa continua', async () => {
+      const { calls } = server({ habits: [MUAY_THAI, GYM_TOO], excuses: [swapped('Musculação', '2026-12-30', GYM_TOO.id)], checks: { [GYM_TOO.id]: ['2026-12-30'] } })
+      const user = await openCalendar()
+      await user.click(swapButton())
+      await user.click(nothing())
+      await closed()
+
+      expect(calls('PUT')[0].body).toEqual({ dates: ['2026-12-30'] })
+      expect(swapButton()).toHaveTextContent('Trocou por algo?')
+      expect(habitRow(/^Muay thai/)).toHaveTextContent('2 dias justificados')
+      expect(habitRow(/^Muay thai/)).not.toHaveTextContent('troca')
+      // O outro hábito pode ter sido feito de todo jeito: quem desmarca é a pessoa.
+      expect(habitRow(/^Musculação/)).toBeChecked()
+      expect(toasts()[0]).toHaveTextContent('O outro hábito continua marcado. Se não fez, desmarque-o no dia.')
+    })
+
+    it('sem troca salva, "Não troquei por nada" só fecha', async () => {
+      const { calls } = server({ excuses: [SUSPENDED] })
+      const user = await openCalendar()
+      await user.click(swapButton())
+      await user.click(nothing())
+      await closed()
+
+      expect(calls('PUT')).toEqual([])
+    })
+
+    it('só com dias que ainda não chegaram, não pergunta', async () => {
+      server()
+      const user = await openCalendar()
+      await user.click(justify())
+      await user.type(screen.getByLabelText('O que aconteceu?'), 'Viagem')
+      setDay('Primeiro dia', '2027-01-02')
+      setDay('Último dia', '2027-01-03')
+      await user.click(save())
+      await closed()
+
+      expect(screen.queryByRole('button', { name: /^Trocou por algo/ })).not.toBeInTheDocument()
+    })
+
+    it('mudar uma justificativa não pergunta de novo', async () => {
+      server({ excuses: [SUSPENDED] })
+      const user = await openCalendar()
+      await user.click(justify('Justificado Muay thai'))
+      setDay('Último dia', '2027-01-03')
+      await user.click(save())
+      await closed()
+    })
+
+    it('janela fechada antes de salvar: a pergunta não aparece fora de hora', async () => {
+      const { answer, release } = heldResponse()
+      server({ answers: { [`POST /api/habits/${MUAY_THAI.id}/excuses`]: answer } })
+      const user = await openCalendar()
+      await user.click(justify())
+      await user.type(screen.getByLabelText('O que aconteceu?'), REASON)
+      await user.click(save())
+      await user.click(screen.getByRole('button', { name: 'Fechar' }))
+      await act(async () => release(json(201, { ...SUSPENDED, to: '2026-12-30' })))
+      await waitFor(() => expect(justify('Justificado Muay thai')).toBeVisible())
+
+      await user.click(justify('Justificado Muay thai'))
+      await user.click(screen.getByRole('button', { name: 'Fechar' }))
+      await closed()
+    })
+
+    it('treinou mesmo assim: a troca some da conta e o botão também', async () => {
+      server({ excuses: [swapped('Natação')] })
+      const user = await openCalendar()
+      await user.click(habitRow(/^Muay thai/))
+
+      await waitFor(() => expect(habitRow(/^Muay thai/)).toBeChecked())
+      expect(habitRow(/^Muay thai/)).not.toHaveTextContent('troca')
+      expect(screen.queryByRole('button', { name: /^Trocado por/ })).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['sem escolher nada', false, 'Escolha uma opção ou escreva o que você fez', () => text()],
+      ['sem nenhum dia', true, 'Escolha pelo menos um dia', () => screen.getByLabelText('30/12')],
+    ])('%s: erro ao lado do campo e aviso vermelho, sem chamar a API', async (_, unpickDay, message, field) => {
+      const { calls } = server({ excuses: [{ ...SUSPENDED, from: '2026-12-28' }] })
+      const user = await openCalendar()
+      await user.click(swapButton())
+      if (unpickDay) await user.click(screen.getByLabelText('30/12'))
+      await user.click(saveSwap())
+
+      expect(field()).toHaveAccessibleDescription(new RegExp(`^${message}`))
+      expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+      expect(toasts()[0]).toHaveTextContent(message)
+      expect(calls('PUT')).toEqual([])
+    })
+
+    it('se a API recusar, mostra o motivo e mantém a escolha', async () => {
+      const message = 'Só dá para trocar um dia desta justificativa'
+      server({
+        excuses: [SUSPENDED],
+        answers: { [`PUT /api/habits/${MUAY_THAI.id}/excuses/e-1/swaps`]: () => json(400, { message }) },
+      })
+      const user = await openCalendar()
+      await user.click(swapButton())
+      await user.click(screen.getByLabelText('Natação'))
+      await user.click(saveSwap())
+
+      await waitFor(() => expect(text()).toHaveAccessibleDescription(new RegExp(message)))
+      expect(screen.getByLabelText('Natação')).toBeChecked()
+      expect(habitRow(/^Muay thai/)).not.toHaveTextContent('troca')
+    })
+  })
+
   describe('no incentivo do mês', () => {
     const cheer = () => screen.getByRole('region', { name: /, Ana!$/ })
     const edit = async () => {
@@ -1069,6 +1334,14 @@ describe('Justificativas', () => {
       expect(within(cheer()).getByRole('heading', { name: 'Pausa justificada, Ana!' })).toBeVisible()
       expect(cheer()).toHaveTextContent('15 de 22 vezes em dezembro, mais 2 justificadas 77%')
       expect(cheer()).toHaveTextContent('Dezembro fecha com 15. Em janeiro, a conta recomeça.')
+    })
+
+    it('hoje trocado: elogia a troca, com a mesma conta', async () => {
+      server({ excuses: [{ ...SUSPENDED, swaps: [{ date: '2026-12-30', activity: 'Natação', otherHabitId: null }] }] })
+      await edit()
+
+      expect(within(cheer()).getByRole('heading', { name: 'Boa troca, Ana!' })).toBeVisible()
+      expect(cheer()).toHaveTextContent('15 de 22 vezes em dezembro, mais 2 justificadas 77%')
     })
 
     it('meta completa com justificativas é "mantida", não "batida"', async () => {

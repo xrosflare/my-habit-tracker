@@ -7,7 +7,8 @@ hábito, escolhe uma imagem para ele, diz quantas vezes por semana pretende faze
 e carimba no calendário os dias em que fez. O painel "Esta semana" mostra quanto
 falta para cada meta e quantas vezes cada hábito já foi feito no mês, e a "Visão do
 ano", quantas vezes ele foi feito mês a mês. Quando não deu para fazer, e não foi por
-culpa da pessoa, ela justifica os dias e não perde a meta.
+culpa da pessoa, ela justifica os dias, diz o que fez no lugar, se fez algo, e não perde
+a meta.
 
 | Pasta       | O que é                                                          |
 | ----------- | ---------------------------------------------------------------- |
@@ -178,11 +179,22 @@ O contrato completo está no `INTEGRACAO.md` da Central.
   feito, mesmo dentro de uma justificativa.
 - O painel conta os dias justificados do mês, e o calendário mostra neles o carimbo
   vazio, com o sinal de pausa.
+- Ao justificar, o app pergunta **"Trocou por algo?"**: não teve muay thai, mas foi à
+  academia. A janela oferece os outros hábitos da pessoa (os do mesmo assunto primeiro),
+  atividades parecidas conforme a imagem do hábito e um campo para escrever outra. Dá para
+  responder por vários dias de uma vez: os que já chegaram, do mês mostrado e do atual.
+- Trocar por outro hábito marca também esse hábito como feito no dia. Desfazer a troca não
+  o desmarca: ele pode ter sido feito de todo jeito.
+- A troca não muda a conta: o dia já cobria a meta, e as vezes feitas não sobem. Ela dá
+  nome ao dia ("Trocado por academia"), tem o próprio sinal no calendário (duas setas) e
+  um contador ao lado do de dias justificados.
+- Quem não respondeu na hora acha "Trocou por algo?" no painel e na lista do dia.
 - A "Visão do ano" mostra, por hábito, a data de criação, as vezes em cada mês,
   no ano e no total. Marcar um dia de antes da criação também conta. As barras
   têm a mesma escala (31 dias) em todos os hábitos.
 - Mudar a meta vale para todas as semanas, inclusive as passadas.
-- Excluir um hábito apaga também os dias marcados e as justificativas.
+- Excluir um hábito apaga também os dias marcados, as justificativas e as trocas dele. Se
+  ele foi a troca de outro, o nome dele continua lá.
 
 ## Variáveis de ambiente
 
@@ -224,10 +236,11 @@ outra responde 404. Com a Central fora do ar, a conferência da sessão responde
 | GET    | `/habits/checks?from&to`   | sessão  | Dias marcados no intervalo (`AAAA-MM-DD`, até 62 dias) |
 | PUT    | `/habits/:id/checks/:date` | sessão  | Marca o dia (repetir não duplica)                    |
 | DELETE | `/habits/:id/checks/:date` | sessão  | Desmarca o dia                                       |
-| GET    | `/habits/excuses`          | sessão  | Justificativas de todos os hábitos                   |
+| GET    | `/habits/excuses`          | sessão  | Justificativas de todos os hábitos, com as trocas    |
 | POST   | `/habits/:id/excuses`      | sessão  | Justifica os dias de `from` a `to`, com o motivo (`reason`, até 140 letras). 409 se algum já tiver justificativa |
-| PUT    | `/habits/:id/excuses/:excuseId` | sessão | Troca o motivo e os dias                         |
-| DELETE | `/habits/:id/excuses/:excuseId` | sessão | Exclui a justificativa                           |
+| PUT    | `/habits/:id/excuses/:excuseId` | sessão | Muda o motivo e os dias; apaga as trocas dos que saíram |
+| PUT    | `/habits/:id/excuses/:excuseId/swaps` | sessão | O que foi feito no lugar nos dias de `dates`: `activity` (até 60 letras) ou `otherHabitId`, que também fica marcado. Sem nenhum, desfaz |
+| DELETE | `/habits/:id/excuses/:excuseId` | sessão | Exclui a justificativa e as trocas               |
 
 ## Banco de dados
 

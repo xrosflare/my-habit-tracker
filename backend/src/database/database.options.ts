@@ -5,6 +5,7 @@ import { SessionEntity } from '../auth/session.entity.js';
 import type { DatabaseEnv } from '../config/env.js';
 import { HabitCheck } from '../habits/habit-check.entity.js';
 import { HabitExcuse } from '../habits/habit-excuse.entity.js';
+import { HabitSwap } from '../habits/habit-swap.entity.js';
 import { Habit } from '../habits/habit.entity.js';
 import { User } from '../users/user.entity.js';
 
@@ -27,6 +28,7 @@ export function buildDataSourceOptions(env: DatabaseEnv): DataSourceOptions {
       Habit,
       HabitCheck,
       HabitExcuse,
+      HabitSwap,
       SessionEntity,
       OidcStateEntity,
     ],

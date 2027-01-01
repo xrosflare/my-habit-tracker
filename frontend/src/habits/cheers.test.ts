@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HABIT_ICONS } from '../api/types'
-import { cheerFor, closing, KEPT, PAUSED } from './cheers'
+import { cheerFor, closing, KEPT, PAUSED, SWAPPED } from './cheers'
 import type { Tier } from './monthGoal'
 
 const TIERS: Tier[] = ['start', 'steady', 'push', 'close', 'done']
@@ -27,8 +27,8 @@ describe('cheerFor', () => {
 })
 
 describe('Com justificativa', () => {
-  it('a meta mantida e a pausa têm palavras próprias, que terminam a frase', () => {
-    for (const { greeting, cheer } of [KEPT, PAUSED]) {
+  it('a meta mantida, a pausa e a troca têm palavras próprias, que terminam a frase', () => {
+    for (const { greeting, cheer } of [KEPT, PAUSED, SWAPPED]) {
       expect(greeting).not.toMatch(/batida/)
       expect(cheer).toMatch(/\.$/)
     }

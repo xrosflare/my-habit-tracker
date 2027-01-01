@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { idParam } from '../common/schemas.js';
 import { REASON_LIMIT } from './habit-excuse.entity.js';
-import { calendarDate, DAY_MS } from './habits.schemas.js';
+import { ACTIVITY_LIMIT } from './habit-swap.entity.js';
+import { calendarDate, checkDateParam, DAY_MS } from './habits.schemas.js';
 
 /** Maior período de uma justificativa: um ano. Mais que isso costuma ser o ano digitado errado. */
 export const MAX_EXCUSE_DAYS = 366;
@@ -32,3 +34,31 @@ export const excuseSchema = z
     },
   );
 export type ExcuseDto = z.infer<typeof excuseSchema>;
+
+/**
+ * A troca de um ou mais dias da justificativa: por uma atividade escrita ou por outro
+ * hábito da pessoa. Sem nenhum dos dois, desfaz a troca desses dias.
+ */
+export const swapsSchema = z
+  .object({
+    dates: z
+      .array(checkDateParam, { error: 'Escolha pelo menos um dia' })
+      .min(1, 'Escolha pelo menos um dia')
+      .max(MAX_EXCUSE_DAYS)
+      .transform((dates) => [...new Set(dates)]),
+    activity: z
+      .string()
+      .trim()
+      .min(1, 'Diga o que você fez no lugar')
+      .max(
+        ACTIVITY_LIMIT,
+        `A atividade deve ter no máximo ${ACTIVITY_LIMIT} caracteres`,
+      )
+      .nullish(),
+    otherHabitId: idParam.nullish(),
+  })
+  .refine(({ activity, otherHabitId }) => !activity || !otherHabitId, {
+    path: ['activity'],
+    error: 'Escolha um hábito ou escreva a atividade, não os dois',
+  });
+export type SwapsDto = z.infer<typeof swapsSchema>;

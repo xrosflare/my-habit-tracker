@@ -1,4 +1,4 @@
-import type { Habit } from '../api/types'
+import type { Habit, HabitExcuse } from '../api/types'
 import { Dialog } from '../components/Dialog'
 import { formatDay, formatWeekday } from '../lib/calendar'
 import { capitalize } from '../lib/text'
@@ -6,6 +6,7 @@ import { describeDone } from './doneCount'
 import { ExcuseButton } from './ExcuseButton'
 import line from './HabitLine.module.css'
 import { StampButton } from './StampButton'
+import { SwapButton } from './SwapButton'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './HabitDialogs.module.css'
 
@@ -16,10 +17,11 @@ interface DayDialogProps {
   onClose: () => void
   onNew: () => void
   onExcuse: (habit: Habit, day: string) => void
+  onSwap: (habit: Habit, excuse: HabitExcuse, day: string) => void
 }
 
 /** A lista de hábitos de um dia, para marcar o que foi feito ou justificar o que não deu. */
-export function DayDialog({ day, habits, calendar, onClose, onNew, onExcuse }: DayDialogProps) {
+export function DayDialog({ day, habits, calendar, onClose, onNew, onExcuse, onSwap }: DayDialogProps) {
   return (
     <Dialog title={`${capitalize(formatWeekday(day))}, ${formatDay(day)}`} onClose={onClose}>
       {(close) => (
@@ -48,6 +50,14 @@ export function DayDialog({ day, habits, calendar, onClose, onNew, onExcuse }: D
                       {count && <span className={styles.line}>{describeDone(count, day)}</span>}
                       {excuse && !checked && <span className={styles.line}>Justificado: {excuse.reason}</span>}
                     </StampButton>
+                    {excuse && !checked && (
+                      <SwapButton
+                        habit={habit}
+                        swap={calendar.swapOn(habit.id, day)}
+                        when={`em ${formatDay(day)}`}
+                        onClick={() => onSwap(habit, excuse, day)}
+                      />
+                    )}
                     {/* Dia feito não precisa de justificativa; se já houver uma, dá para mudá-la. */}
                     {(excuse || !checked) && (
                       <div className={line.actions}>

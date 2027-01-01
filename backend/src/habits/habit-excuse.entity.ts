@@ -6,9 +6,11 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { HabitSwap } from './habit-swap.entity.js';
 import { Habit } from './habit.entity.js';
 
 /** Tamanho máximo do motivo. O frontend mostra o mesmo limite. */
@@ -43,6 +45,10 @@ export class HabitExcuse {
 
   @Column({ type: 'varchar', length: REASON_LIMIT })
   reason: string;
+
+  /** O que foi feito no lugar, por dia. Só vem quando a consulta pede. */
+  @OneToMany(() => HabitSwap, (swap) => swap.excuse)
+  swaps: HabitSwap[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

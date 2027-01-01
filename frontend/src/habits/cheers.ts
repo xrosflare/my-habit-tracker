@@ -24,6 +24,12 @@ export const PAUSED = {
   cheer: 'Hoje não dependia de você. A meta espera a sua volta.',
 }
 
+/** Hoje outra atividade ficou no lugar: vale um elogio, não uma cobrança. */
+export const SWAPPED = {
+  greeting: 'Boa troca',
+  cheer: 'O plano mudou, e você deu um jeito. É assim que um hábito se mantém.',
+}
+
 type Cheers = Record<Tier, string>
 
 /*

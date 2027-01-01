@@ -1,9 +1,10 @@
-import type { Habit } from '../api/types'
+import type { Habit, HabitExcuse } from '../api/types'
 import { addDays, formatMonth, formatRange, monthOf, weekOf } from '../lib/calendar'
 import { ExcuseButton } from './ExcuseButton'
 import { GoalBar } from './GoalBar'
 import line from './HabitLine.module.css'
 import { StampButton } from './StampButton'
+import { SwapButton } from './SwapButton'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './WeekPanel.module.css'
 
@@ -14,10 +15,11 @@ interface WeekPanelProps {
   onNew: () => void
   onEdit: (habit: Habit) => void
   onExcuse: (habit: Habit, day: string) => void
+  onSwap: (habit: Habit, excuse: HabitExcuse, day: string) => void
 }
 
 /** A semana de hoje: quanto falta para a meta de cada hábito, quantas vezes ele foi feito no mês, e o carimbo de hoje. */
-export function WeekPanel({ habits, today, calendar, onNew, onEdit, onExcuse }: WeekPanelProps) {
+export function WeekPanel({ habits, today, calendar, onNew, onEdit, onExcuse, onSwap }: WeekPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="semana">
       <div className={styles.heading}>
@@ -40,6 +42,8 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit, onExcuse }: 
               // Com hoje já feito, o que se justifica é de amanhã em diante.
               const excusable = checked ? addDays(today, 1) : today
               const excused = calendar.excusedCount(habit.id, today)
+              const swaps = calendar.swapCount(habit.id, today)
+              const excuseToday = checked ? null : calendar.excuseOn(habit.id, today)
               return (
                 <li key={habit.id} className={`${styles.item} ${styles.line} ${line.line}`}>
                   <StampButton
@@ -62,7 +66,16 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit, onExcuse }: 
                         {(count) => (count === 1 ? 'dia justificado' : 'dias justificados')}
                       </Tally>
                     )}
+                    {swaps > 0 && <Tally count={swaps}>{(count) => (count === 1 ? 'troca' : 'trocas')}</Tally>}
                   </StampButton>
+                  {excuseToday && (
+                    <SwapButton
+                      habit={habit}
+                      swap={calendar.swapOn(habit.id, today)}
+                      when="hoje"
+                      onClick={() => onSwap(habit, excuseToday, today)}
+                    />
+                  )}
                   <div className={line.actions}>
                     <button
                       type="button"

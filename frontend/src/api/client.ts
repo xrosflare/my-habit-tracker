@@ -1,4 +1,4 @@
-import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, User } from './types'
+import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, SwapChoice, User } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
 
@@ -133,4 +133,7 @@ export const habitsApi = {
     request<HabitExcuse>(excusePath(id, excuseId), { method: 'PUT', json: data }),
   removeExcuse: (id: string, excuseId: string) =>
     request<void>(excusePath(id, excuseId), { method: 'DELETE' }),
+  /** Diz o que foi feito no lugar nesses dias; sem escolha (`null`), desfaz a troca deles. */
+  setSwaps: (id: string, excuseId: string, dates: string[], choice: SwapChoice | null) =>
+    request<HabitExcuse>(`${excusePath(id, excuseId)}/swaps`, { method: 'PUT', json: { dates, ...choice } }),
 }

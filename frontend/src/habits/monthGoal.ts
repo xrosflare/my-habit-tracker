@@ -10,6 +10,8 @@ export interface MonthProgress {
   doneToday: boolean
   /** Hoje está justificado e não foi feito. */
   excusedToday: boolean
+  /** Hoje está justificado, e outra atividade ficou no lugar. */
+  swappedToday: boolean
   /** Dias justificados de hoje até o fim do mês: neles não dá para fazer. */
   daysOff: number
   /** Quantas vezes do mês as justificativas cobrem, com esta meta por semana. */

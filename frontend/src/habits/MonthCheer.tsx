@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { HabitIcon } from '../api/types'
 import { useAuth } from '../auth/context'
 import { formatMonth, monthOf } from '../lib/calendar'
-import { cheerFor, closing, GREETINGS, KEPT, PAUSED } from './cheers'
+import { cheerFor, closing, GREETINGS, KEPT, PAUSED, SWAPPED } from './cheers'
 import { GoalBar } from './GoalBar'
 import { monthGoal, type MonthGoal, type MonthProgress } from './monthGoal'
 import styles from './MonthCheer.module.css'
@@ -15,9 +15,9 @@ interface MonthCheerProps {
 }
 
 /** A saudação e a frase: as da faixa, a não ser que uma justificativa mude a conversa. */
-function wordsFor({ tier, covered }: MonthGoal, { excusedToday }: MonthProgress, icon: HabitIcon | null) {
+function wordsFor({ tier, covered }: MonthGoal, { excusedToday, swappedToday }: MonthProgress, icon: HabitIcon | null) {
   if (tier === 'done' && covered > 0) return KEPT
-  if (tier !== 'done' && excusedToday) return PAUSED
+  if (tier !== 'done' && excusedToday) return swappedToday ? SWAPPED : PAUSED
   return { greeting: GREETINGS[tier], cheer: cheerFor(icon, tier) }
 }
 

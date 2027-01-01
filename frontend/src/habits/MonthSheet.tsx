@@ -48,7 +48,7 @@ export function MonthSheet({ month, today, calendar, onChangeMonth, onOpenDay }:
     if (calendar.status !== 'ready') return []
     return (calendar.habits ?? []).flatMap((habit) => {
       const excuse = calendar.isChecked(habit.id, day) ? null : calendar.excuseOn(habit.id, day)
-      return excuse ? [{ habit, excuse }] : []
+      return excuse ? [{ habit, excuse, swap: calendar.swapOn(habit.id, day) }] : []
     })
   }
 
@@ -133,6 +133,8 @@ interface DoneHabit {
 interface ExcusedHabit {
   habit: Habit
   excuse: HabitExcuse
+  /** O que foi feito no lugar, se foi algo. */
+  swap: string | null
 }
 
 interface DayProps {
@@ -154,9 +156,12 @@ function Day({ day, isToday, blocked, done, excused, onOpen }: DayProps) {
   const hiddenDone = done.slice(shownDone.length)
   const hiddenExcused = excused.slice(shownExcused.length)
   const names = (items: { habit: Habit }[]) => items.map(({ habit }) => habit.name).join(', ')
+  const paused = excused.filter(({ swap }) => swap === null)
+  const swapped = excused.filter(({ swap }) => swap !== null)
   const summary = [
     done.length > 0 && `Feito: ${names(done)}`,
-    excused.length > 0 && `Justificado: ${names(excused)}`,
+    paused.length > 0 && `Justificado: ${names(paused)}`,
+    swapped.length > 0 && `Trocado: ${swapped.map(({ habit, swap }) => `${habit.name} por ${swap}`).join(', ')}`,
   ].filter(Boolean)
 
   return (
@@ -181,7 +186,7 @@ function Day({ day, isToday, blocked, done, excused, onOpen }: DayProps) {
               name={habit.name}
               color={habit.color}
               icon={habit.icon}
-              done
+              mark="done"
               title={
                 count
                   ? `“${habit.name}”, ${formatDay(day)}: ${describeDone(count, day)}`
@@ -189,15 +194,15 @@ function Day({ day, isToday, blocked, done, excused, onOpen }: DayProps) {
               }
             />
           ))}
-          {shownExcused.map(({ habit, excuse }) => (
+          {shownExcused.map(({ habit, excuse, swap }) => (
             <Stamp
               key={habit.id}
               name={habit.name}
               color={habit.color}
               icon={habit.icon}
               filled={false}
-              excused
-              title={`“${habit.name}”, ${formatDay(day)}: justificado. ${excuse.reason}`}
+              mark={swap ? 'swapped' : 'excused'}
+              title={`“${habit.name}”, ${formatDay(day)}: ${swap ? `trocado por ${swap}` : 'justificado'}. ${excuse.reason}`}
             />
           ))}
           {total > room && (
@@ -209,7 +214,9 @@ function Day({ day, isToday, blocked, done, excused, onOpen }: DayProps) {
                     .map(({ habit, count }) => `“${habit.name}”${count ? ` (${describeDone(count, day)})` : ''}`)
                     .join(', ')}`,
                 hiddenExcused.length > 0 &&
-                  `Justificados${hiddenDone.length > 0 ? '' : ' também'}: ${hiddenExcused.map(({ habit }) => `“${habit.name}”`).join(', ')}`,
+                  `Justificados${hiddenDone.length > 0 ? '' : ' também'}: ${hiddenExcused
+                    .map(({ habit, swap }) => `“${habit.name}”${swap ? ` (trocado por ${swap})` : ''}`)
+                    .join(', ')}`,
               ]
                 .filter(Boolean)
                 .join('. ')}

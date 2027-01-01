@@ -75,14 +75,14 @@ describe('Justificativas (e2e)', () => {
       .send(suspended)
       .expect(201);
     const { id } = created.body as HabitExcuseResponse;
-    expect(created.body).toEqual({ id, habitId, ...suspended });
+    expect(created.body).toEqual({ id, habitId, ...suspended, swaps: [] });
     expect(await excusesOf(ana, habitId)).toEqual([created.body]);
 
     const shorter = { ...suspended, reason: 'Voltou antes', to: '2027-01-02' };
     const updated = await as(ana, 'put', `/${habitId}/excuses/${id}`)
       .send(shorter)
       .expect(200);
-    expect(updated.body).toEqual({ id, habitId, ...shorter });
+    expect(updated.body).toEqual({ id, habitId, ...shorter, swaps: [] });
     expect(await excusesOf(ana, habitId)).toEqual([updated.body]);
 
     await as(ana, 'delete', `/${habitId}/excuses/${id}`).expect(204);
@@ -192,6 +192,10 @@ describe('Justificativas (e2e)', () => {
     await request(server).post(path).send(suspended).expect(401);
     await request(server).put(`${path}/${MISSING}`).send(suspended).expect(401);
     await request(server).delete(`${path}/${MISSING}`).expect(401);
+    await request(server)
+      .put(`${path}/${MISSING}/swaps`)
+      .send({ dates: ['2026-01-10'] })
+      .expect(401);
   });
 
   it('excluir o hábito leva junto as justificativas', async () => {
@@ -207,5 +211,174 @@ describe('Justificativas (e2e)', () => {
         [habitId],
       );
     expect(left).toBe(0);
+  });
+
+  describe('Trocas', () => {
+    /** Dias que já passaram: só eles podem ter troca. */
+    const past = {
+      reason: 'Treino suspenso',
+      from: '2026-01-10',
+      to: '2026-01-12',
+    };
+
+    const createExcuse = async (session: Session, habitId: string) => {
+      const response = await as(session, 'post', `/${habitId}/excuses`)
+        .send(past)
+        .expect(201);
+      return (response.body as HabitExcuseResponse).id;
+    };
+
+    const doneDays = async (session: Session, habitId: string) => {
+      const response = await as(
+        session,
+        'get',
+        '/checks?from=2026-01-01&to=2026-01-31',
+      ).expect(200);
+      return (response.body as { habitId: string; date: string }[])
+        .filter((check) => check.habitId === habitId)
+        .map((check) => check.date);
+    };
+
+    it('uma atividade por dia; trocar de novo substitui, e nada desfaz', async () => {
+      const habitId = await createHabit(ana, 'e2e troca');
+      const id = await createExcuse(ana, habitId);
+      const path = `/${habitId}/excuses/${id}/swaps`;
+
+      await as(ana, 'put', path)
+        .send({ dates: ['2026-01-11', '2026-01-10'], activity: 'Corrida' })
+        .expect(200);
+      const changed = await as(ana, 'put', path)
+        .send({ dates: ['2026-01-11'], activity: 'Pular corda' })
+        .expect(200);
+      const swaps = [
+        { date: '2026-01-10', activity: 'Corrida', otherHabitId: null },
+        { date: '2026-01-11', activity: 'Pular corda', otherHabitId: null },
+      ];
+      expect(changed.body).toEqual({ id, habitId, ...past, swaps });
+      expect(await excusesOf(ana, habitId)).toEqual([changed.body]);
+      // Trocar não é fazer o hábito.
+      expect(await doneDays(ana, habitId)).toEqual([]);
+
+      const undone = await as(ana, 'put', path)
+        .send({ dates: ['2026-01-10'], activity: null })
+        .expect(200);
+      expect((undone.body as HabitExcuseResponse).swaps).toEqual([swaps[1]]);
+    });
+
+    it('por outro hábito: marca o dia nele, e a marca fica se a troca for desfeita', async () => {
+      const habitId = await createHabit(ana, 'e2e troca de');
+      const otherHabitId = await createHabit(ana, 'e2e troca por');
+      const id = await createExcuse(ana, habitId);
+      const path = `/${habitId}/excuses/${id}/swaps`;
+      await as(ana, 'put', `/${otherHabitId}/checks/2026-01-10`).expect(204);
+
+      const swapped = await as(ana, 'put', path)
+        .send({ dates: ['2026-01-10', '2026-01-11'], otherHabitId })
+        .expect(200);
+      expect((swapped.body as HabitExcuseResponse).swaps[1]).toEqual({
+        date: '2026-01-11',
+        activity: `e2e troca por ${suffix}`,
+        otherHabitId,
+      });
+      expect(await doneDays(ana, otherHabitId)).toEqual([
+        '2026-01-10',
+        '2026-01-11',
+      ]);
+
+      await as(ana, 'put', path)
+        .send({ dates: ['2026-01-11'] })
+        .expect(200);
+      expect(await doneDays(ana, otherHabitId)).toHaveLength(2);
+    });
+
+    it('excluir o outro hábito mantém a troca, com o nome que ele tinha', async () => {
+      const habitId = await createHabit(ana, 'e2e fica');
+      const otherHabitId = await createHabit(ana, 'e2e some');
+      const id = await createExcuse(ana, habitId);
+      await as(ana, 'put', `/${habitId}/excuses/${id}/swaps`)
+        .send({ dates: ['2026-01-10'], otherHabitId })
+        .expect(200);
+
+      await as(ana, 'delete', `/${otherHabitId}`).expect(204);
+
+      const [excuse] = await excusesOf(ana, habitId);
+      expect(excuse.swaps).toEqual([
+        {
+          date: '2026-01-10',
+          activity: `e2e some ${suffix}`,
+          otherHabitId: null,
+        },
+      ]);
+    });
+
+    it('encurtar a justificativa leva junto as trocas de fora; excluir, todas', async () => {
+      const habitId = await createHabit(ana, 'e2e encurta');
+      const id = await createExcuse(ana, habitId);
+      const path = `/${habitId}/excuses/${id}`;
+      await as(ana, 'put', `${path}/swaps`)
+        .send({ dates: ['2026-01-10', '2026-01-12'], activity: 'Corrida' })
+        .expect(200);
+
+      const shorter = await as(ana, 'put', path)
+        .send({ ...past, to: '2026-01-11' })
+        .expect(200);
+      expect((shorter.body as HabitExcuseResponse).swaps).toEqual([
+        { date: '2026-01-10', activity: 'Corrida', otherHabitId: null },
+      ]);
+
+      await as(ana, 'delete', path).expect(204);
+      const [{ left }] = await app
+        .get(DataSource)
+        .query<{ left: number }[]>(
+          'SELECT count(*)::int AS "left" FROM habit_swaps WHERE excuse_id = $1',
+          [id],
+        );
+      expect(left).toBe(0);
+    });
+
+    it('recusa dia futuro, dia de fora e o próprio hábito (400)', async () => {
+      const habitId = await createHabit(ana, 'e2e recusa');
+      const created = await as(ana, 'post', `/${habitId}/excuses`)
+        .send({ ...past, to: '2026-12-31' })
+        .expect(201);
+      const { id } = created.body as HabitExcuseResponse;
+      const path = `/${habitId}/excuses/${id}/swaps`;
+      const refuse = async (body: object, message: string) => {
+        const response = await as(ana, 'put', path).send(body).expect(400);
+        expect(JSON.stringify(response.body)).toContain(message);
+      };
+
+      await refuse(
+        { dates: ['2999-01-01'], activity: 'Corrida' },
+        'Não dá para marcar um dia que ainda não chegou',
+      );
+      await refuse(
+        { dates: ['2026-01-09'], activity: 'Corrida' },
+        'Só dá para trocar um dia desta justificativa',
+      );
+      await refuse(
+        { dates: ['2026-01-10'], otherHabitId: habitId },
+        'Escolha outro hábito',
+      );
+    });
+
+    it('ninguém troca na justificativa nem pelo hábito de outra pessoa (404)', async () => {
+      const mine = await createHabit(ana, 'e2e meu');
+      const theirs = await createHabit(bruno, 'e2e dele');
+      const id = await createExcuse(ana, mine);
+      const dates = ['2026-01-10'];
+
+      for (const habitId of [mine, theirs]) {
+        await as(bruno, 'put', `/${habitId}/excuses/${id}/swaps`)
+          .send({ dates, activity: 'Corrida' })
+          .expect(404);
+      }
+      // O hábito do Bruno não pode ser marcado pela Ana.
+      await as(ana, 'put', `/${mine}/excuses/${id}/swaps`)
+        .send({ dates, otherHabitId: theirs })
+        .expect(404);
+      expect(await doneDays(bruno, theirs)).toEqual([]);
+      expect((await excusesOf(ana, mine))[0].swaps).toEqual([]);
+    });
   });
 });

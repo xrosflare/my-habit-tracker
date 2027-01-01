@@ -9,10 +9,8 @@ interface StampProps {
   icon: HabitIcon | null
   /** `false`: só o contorno tracejado, o lugar onde o carimbo vai. */
   filled?: boolean
-  /** Feito no dia: o traço verde no canto. */
-  done?: boolean
-  /** Justificado no dia: o sinal de pausa no canto. */
-  excused?: boolean
+  /** O sinal no canto: feito (traço verde), justificado (pausa) ou trocado por outra atividade (setas). */
+  mark?: 'done' | 'excused' | 'swapped'
   size?: 'sm' | 'lg'
   /** Dica; sem ela, vale a do botão em volta. */
   title?: string
@@ -23,7 +21,7 @@ interface StampProps {
  * a inicial, para que dois hábitos não dependam só da cor. É decorativo: quem
  * usa escreve o nome.
  */
-export function Stamp({ name, color, icon, filled = true, done = false, excused = false, size = 'sm', title }: StampProps) {
+export function Stamp({ name, color, icon, filled = true, mark, size = 'sm', title }: StampProps) {
   const Art = icon && HABIT_ICON_ART[icon].Art
 
   return (
@@ -37,8 +35,9 @@ export function Stamp({ name, color, icon, filled = true, done = false, excused 
       aria-hidden="true"
     >
       {Art ? <Art className={styles.art} strokeWidth={2.25} /> : initialOf(name)}
-      {done && <DoneMark />}
-      {excused && <PauseMark />}
+      {mark === 'done' && <DoneMark />}
+      {mark === 'excused' && <PauseMark />}
+      {mark === 'swapped' && <SwapMark />}
     </span>
   )
 }
@@ -57,6 +56,15 @@ function PauseMark() {
   return (
     <svg className={styles.paused} viewBox="0 0 24 24" data-testid="justificado">
       <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+    </svg>
+  )
+}
+
+/** A troca: uma seta que vai e outra que vem. */
+function SwapMark() {
+  return (
+    <svg className={styles.paused} viewBox="0 0 24 24" data-testid="trocado">
+      <path d="M1 5h12V1l9 6.2-9 6.2V9.4H1zM23 14.6H11v-4l-9 6.2 9 6.2v-4h12z" />
     </svg>
   )
 }

@@ -28,6 +28,17 @@
   color: var(--ink);
 }
 
+/* A troca fica embaixo, na linha do nome do hábito, e pode ser longa. */
+.swap {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: -0.375rem 0 0 4.125rem;
+  padding-block: 0.5rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 /* Dia já justificado: ligado, em verde, como o "Feito" do carimbo. */
 .action[data-on='true'] {
   color: var(--ok-text);
@@ -37,6 +48,10 @@
 @media (max-width: 40rem) {
   .line {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .swap {
+    grid-row: auto;
   }
 
   .actions {
