@@ -93,6 +93,39 @@ describe('updateHabitSchema', () => {
   });
 });
 
+describe('o hoje da pessoa, ao editar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-26T15:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('aceita o dia que já é hoje em algum lugar, e a falta dele', () => {
+    for (const today of ['2026-12-25', '2026-12-26', '2026-12-27', undefined]) {
+      expect(updateHabitSchema.parse({ today }).today).toBe(today);
+    }
+  });
+
+  it.each(['2026-12-24', '2026-12-28'])('recusa %s', (today) => {
+    expect(messages(updateHabitSchema.safeParse({ today }))).toEqual([
+      'A data deste aparelho não confere com a do servidor. Acerte o relógio e tente de novo',
+    ]);
+  });
+
+  it('recusa o que não é uma data', () => {
+    expect(messages(updateHabitSchema.safeParse({ today: 'hoje' }))).toEqual([
+      'Informe a data como AAAA-MM-DD',
+    ]);
+  });
+
+  it('ao criar, não existe: o campo é descartado', () => {
+    expect(createHabitSchema.parse({ ...valid, today: '2026-12-26' })).toEqual(
+      valid,
+    );
+  });
+});
+
 describe('checkDateParam', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-26T15:00:00Z') });

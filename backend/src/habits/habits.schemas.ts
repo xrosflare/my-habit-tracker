@@ -22,9 +22,6 @@ export const createHabitSchema = z.object({
 });
 export type CreateHabitDto = z.infer<typeof createHabitSchema>;
 
-export const updateHabitSchema = createHabitSchema.partial();
-export type UpdateHabitDto = z.infer<typeof updateHabitSchema>;
-
 export const DAY_MS = 86_400_000;
 
 /** `abort`: com a data errada, as regras que comparam as duas datas nem rodam. */
@@ -42,6 +39,20 @@ export const checkDateParam = calendarDate.refine(
   (date) => Date.parse(date) <= Date.now() + DAY_MS,
   'Não dá para marcar um dia que ainda não chegou',
 );
+
+/**
+ * O hoje da pessoa, que decide em que semana uma meta nova começa. O servidor não
+ * sabe o fuso dela: confere só se é hoje em algum lugar do mundo.
+ */
+const todayField = calendarDate.refine((date) => {
+  const age = Date.now() - Date.parse(date);
+  return age >= -DAY_MS && age < 2 * DAY_MS;
+}, 'A data deste aparelho não confere com a do servidor. Acerte o relógio e tente de novo');
+
+export const updateHabitSchema = createHabitSchema
+  .partial()
+  .extend({ today: todayField.optional() });
+export type UpdateHabitDto = z.infer<typeof updateHabitSchema>;
 
 /** Maior intervalo por consulta: um mês e as semanas nas pontas, com folga. */
 export const MAX_RANGE_DAYS = 62;

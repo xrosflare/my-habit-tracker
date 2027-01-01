@@ -5,6 +5,7 @@
  */
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import type {
   HabitCheckResponse,
   HabitHistoryResponse,
@@ -79,6 +80,7 @@ describe('Hábitos (e2e)', () => {
       id: habit.id,
       name: `e2e ciclo ${suffix}`,
       weeklyGoal: 3,
+      pastGoals: [],
       color: 'blue',
       icon: 'dumbbell',
       archivedAt: null,
@@ -119,6 +121,45 @@ describe('Hábitos (e2e)', () => {
     expect((repeated.body as { message: string }).message).toBe(
       'Você já tem um hábito com esse nome',
     );
+  });
+
+  it('a meta nova vale desta semana em diante; as de antes ficam guardadas', async () => {
+    const { id } = await createHabit(ana, 'e2e metas');
+    const DAY = 86_400_000;
+    const day = (time: number) => new Date(time).toISOString().slice(0, 10);
+    const setGoal = async (weeklyGoal: number) => {
+      const response = await as(ana, 'patch', `/${id}`)
+        .send({ weeklyGoal, today: day(Date.now()) })
+        .expect(200);
+      return response.body as HabitResponse;
+    };
+    // Criado hoje: ainda é a mesma semana, e a mudança só corrige.
+    expect(await setGoal(4)).toMatchObject({ weeklyGoal: 4, pastGoals: [] });
+
+    await app
+      .get(DataSource)
+      .query('UPDATE habits SET created_at = $1 WHERE id = $2', [
+        new Date(Date.now() - 30 * DAY),
+        id,
+      ]);
+    const to = day(Date.now() - (new Date().getUTCDay() + 1) * DAY);
+    const pastGoals = [{ to, weeklyGoal: 4 }];
+    expect(await setGoal(5)).toMatchObject({ weeklyGoal: 5, pastGoals });
+    // De novo na mesma semana: a do meio não chegou a valer.
+    const edited = await setGoal(2);
+    expect(edited).toMatchObject({ weeklyGoal: 2, pastGoals });
+
+    const list = await as(ana, 'get', '').expect(200);
+    expect(list.body).toContainEqual(edited);
+    const history = await as(ana, 'get', '/history').expect(200);
+    expect(
+      (history.body as HabitHistoryResponse[]).find((item) => item.id === id),
+    ).toMatchObject({ pastGoals });
+
+    await as(ana, 'patch', `/${id}`)
+      .send({ weeklyGoal: 1, today: '2020-01-01' })
+      .expect(400);
+    await as(ana, 'delete', `/${id}`).expect(204);
   });
 
   it('arquiva e reativa sem perder as marcas; repetir não muda nada', async () => {

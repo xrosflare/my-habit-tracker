@@ -4,13 +4,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, IsNull, Repository } from 'typeorm';
+import { Between, IsNull, Repository, type EntityManager } from 'typeorm';
 import {
   isPgError,
   PG_FOREIGN_KEY_VIOLATION,
   PG_UNIQUE_VIOLATION,
 } from '../database/pg-errors.js';
 import { HabitCheck } from './habit-check.entity.js';
+import { HabitPastGoal } from './habit-past-goal.entity.js';
 import { Habit } from './habit.entity.js';
 import {
   toHabitCheckResponse,
@@ -20,16 +21,32 @@ import {
   type HabitResponse,
   type MonthCount,
 } from './habit.response.js';
-import type {
-  ChecksQuery,
-  CreateHabitDto,
-  UpdateHabitDto,
+import {
+  DAY_MS,
+  type ChecksQuery,
+  type CreateHabitDto,
+  type UpdateHabitDto,
 } from './habits.schemas.js';
 
 export const HABIT_NOT_FOUND = 'Hábito não encontrado';
 export const HABIT_NAME_TAKEN = 'Você já tem um hábito com esse nome';
 export const HABIT_NAME_ARCHIVED =
   'Você já tem um hábito arquivado com esse nome. Reative-o na Visão do ano ou use outro nome.';
+
+/** Do mais antigo ao mais novo, e as metas de cada um também. */
+const WITH_GOALS = {
+  relations: { pastGoals: true },
+  order: { createdAt: 'ASC', pastGoals: { to: 'ASC' } },
+} as const;
+
+/** "2026-12-31T12:00:00Z" → "2026-12-31". */
+const dayOf = (instant: Date) => instant.toISOString().slice(0, 10);
+
+/** O sábado em que terminou a semana anterior à do dia. */
+function lastSaturday(day: string): string {
+  const date = new Date(day);
+  return dayOf(new Date(date.getTime() - (date.getUTCDay() + 1) * DAY_MS));
+}
 
 /**
  * Hábitos e marcas de um usuário. Todo método recebe o dono e filtra por ele:
@@ -44,10 +61,7 @@ export class HabitsService {
   ) {}
 
   async findAll(userId: string): Promise<HabitResponse[]> {
-    const habits = await this.habits.find({
-      where: { userId },
-      order: { createdAt: 'ASC' },
-    });
+    const habits = await this.habits.find({ where: { userId }, ...WITH_GOALS });
     return habits.map(toHabitResponse);
   }
 
@@ -62,29 +76,40 @@ export class HabitsService {
           icon: dto.icon ?? null,
         }),
       );
-      return toHabitResponse(habit);
+      return toHabitResponse(Object.assign(habit, { pastGoals: [] }));
     } catch (error) {
       throw await this.mapWriteError(error, userId, dto.name);
     }
   }
 
+  /** Altera o hábito. Uma meta nova vale da semana de `today` em diante. */
   async update(
     userId: string,
     id: string,
-    dto: UpdateHabitDto,
+    { today, ...changes }: UpdateHabitDto,
   ): Promise<HabitResponse> {
-    if (Object.keys(dto).length > 0) {
-      let affected: number | undefined;
-      try {
-        ({ affected } = await this.habits.update({ id, userId }, dto));
-      } catch (error) {
-        throw await this.mapWriteError(error, userId, dto.name);
-      }
-      if (!affected) throw new NotFoundException(HABIT_NOT_FOUND);
+    try {
+      return await this.habits.manager.transaction(async (manager) => {
+        // A trava: dois pedidos juntos leriam a mesma meta como a de antes.
+        const habit = await manager.findOne(Habit, {
+          where: { id, userId },
+          lock: { mode: 'for_no_key_update' },
+        });
+        if (!habit) throw new NotFoundException(HABIT_NOT_FOUND);
+        const { weeklyGoal = habit.weeklyGoal } = changes;
+        if (weeklyGoal !== habit.weeklyGoal) {
+          await this.keepGoal(manager, habit, today ?? dayOf(new Date()));
+        }
+        if (Object.keys(changes).length > 0) {
+          await manager.update(Habit, { id }, changes);
+        }
+        return toHabitResponse(
+          await manager.findOneOrFail(Habit, { where: { id }, ...WITH_GOALS }),
+        );
+      });
+    } catch (error) {
+      throw await this.mapWriteError(error, userId, changes.name);
     }
-    const habit = await this.habits.findOneBy({ id, userId });
-    if (!habit) throw new NotFoundException(HABIT_NOT_FOUND);
-    return toHabitResponse(habit);
   }
 
   /** Exclui o hábito e, em cascata no banco, todas as marcas dele. */
@@ -130,7 +155,7 @@ export class HabitsService {
    */
   async findHistory(userId: string): Promise<HabitHistoryResponse[]> {
     const [habits, counts] = await Promise.all([
-      this.habits.find({ where: { userId }, order: { createdAt: 'ASC' } }),
+      this.habits.find({ where: { userId }, ...WITH_GOALS }),
       this.checks
         .createQueryBuilder('mark')
         .innerJoin('mark.habit', 'habit')
@@ -175,6 +200,27 @@ export class HabitsService {
   async uncheck(userId: string, habitId: string, date: string): Promise<void> {
     await this.assertOwner(userId, habitId);
     await this.checks.delete({ habitId, date });
+  }
+
+  /**
+   * Guarda a meta que valeu até o sábado passado. Mudar de novo na mesma semana não
+   * guarda a do meio, que não chegou a valer uma semana. Num hábito criado nesta
+   * semana a mudança é uma correção: vale também para os dias de antes que ele tiver.
+   */
+  private async keepGoal(
+    manager: EntityManager,
+    { id, weeklyGoal, createdAt }: Habit,
+    today: string,
+  ): Promise<void> {
+    const to = lastSaturday(today);
+    if (dayOf(createdAt) > to) return;
+    await manager
+      .createQueryBuilder()
+      .insert()
+      .into(HabitPastGoal)
+      .values({ habitId: id, to, weeklyGoal })
+      .orIgnore()
+      .execute();
   }
 
   private async assertOwner(userId: string, id: string): Promise<void> {

@@ -3,10 +3,19 @@ import type { HabitExcuse } from './habit-excuse.entity.js';
 import type { HabitSwap } from './habit-swap.entity.js';
 import type { Habit, HabitColor, HabitIcon } from './habit.entity.js';
 
+export interface PastGoalResponse {
+  /** O sábado até quando valeu (`AAAA-MM-DD`). */
+  to: string;
+  weeklyGoal: number;
+}
+
 export interface HabitResponse {
   id: string;
   name: string;
+  /** A meta desta semana em diante. */
   weeklyGoal: number;
+  /** As metas de antes, da mais antiga à mais nova. */
+  pastGoals: PastGoalResponse[];
   color: HabitColor;
   icon: HabitIcon | null;
   /** Quando foi arquivado; `null` se está ativo. */
@@ -49,11 +58,16 @@ export interface HabitHistoryResponse extends HabitResponse {
   months: MonthCount[];
 }
 
+/** O hábito precisa vir com `pastGoals`. */
 export function toHabitResponse(habit: Habit): HabitResponse {
   return {
     id: habit.id,
     name: habit.name,
     weeklyGoal: habit.weeklyGoal,
+    pastGoals: habit.pastGoals.map(({ to, weeklyGoal }) => ({
+      to,
+      weeklyGoal,
+    })),
     color: habit.color,
     icon: habit.icon,
     archivedAt: habit.archivedAt?.toISOString() ?? null,

@@ -1,7 +1,13 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { IsNull, QueryFailedError, type Repository } from 'typeorm';
+import {
+  IsNull,
+  QueryFailedError,
+  type EntityManager,
+  type Repository,
+} from 'typeorm';
 import type { HabitCheck } from './habit-check.entity.js';
-import type { Habit } from './habit.entity.js';
+import { HabitPastGoal } from './habit-past-goal.entity.js';
+import { Habit } from './habit.entity.js';
 import {
   HABIT_NAME_ARCHIVED,
   HABIT_NAME_TAKEN,
@@ -20,6 +26,7 @@ const habit = {
   color: 'blue',
   icon: 'dumbbell',
   archivedAt: null,
+  pastGoals: [{ habitId: HABIT, to: '2026-05-02', weeklyGoal: 2 }],
   createdAt: new Date('2026-03-03T12:00:00Z'),
   updatedAt: new Date(),
 } as Habit;
@@ -34,7 +41,24 @@ function setup() {
     orIgnore: vi.fn().mockReturnThis(),
     execute: vi.fn().mockResolvedValue(undefined),
   };
+  const insertGoal = {
+    insert: vi.fn().mockReturnThis(),
+    into: vi.fn().mockReturnThis(),
+    values: vi.fn().mockReturnThis(),
+    orIgnore: vi.fn().mockReturnThis(),
+    execute: vi.fn().mockResolvedValue(undefined),
+  };
+  const manager = {
+    findOne: vi.fn().mockResolvedValue(habit),
+    findOneOrFail: vi.fn().mockResolvedValue(habit),
+    update: vi.fn().mockResolvedValue({ affected: 1 }),
+    createQueryBuilder: vi.fn(() => insertGoal),
+  };
   const habits = {
+    manager: {
+      transaction: (run: (manager: EntityManager) => Promise<unknown>) =>
+        run(manager as unknown as EntityManager),
+    },
     find: vi.fn().mockResolvedValue([habit]),
     create: vi.fn((data: Partial<Habit>) => data),
     save: vi.fn(async (data: Partial<Habit>) => ({ ...data, id: HABIT })),
@@ -52,7 +76,7 @@ function setup() {
     habits as unknown as Repository<Habit>,
     checks as unknown as Repository<HabitCheck>,
   );
-  return { service, habits, checks, insert };
+  return { service, habits, checks, insert, manager, insertGoal };
 }
 
 describe('HabitsService', () => {
@@ -64,6 +88,8 @@ describe('HabitsService', () => {
         id: HABIT,
         name: 'Academia',
         weeklyGoal: 3,
+        // Sem o id do hábito, que é interno da tabela.
+        pastGoals: [{ to: '2026-05-02', weeklyGoal: 2 }],
         color: 'blue',
         icon: 'dumbbell',
         archivedAt: null,
@@ -98,6 +124,7 @@ describe('HabitsService', () => {
         id: HABIT,
         name: 'Academia',
         weeklyGoal: 3,
+        pastGoals: [{ to: '2026-05-02', weeklyGoal: 2 }],
         color: 'blue',
         icon: 'dumbbell',
         archivedAt: null,
@@ -147,9 +174,9 @@ describe('HabitsService', () => {
   });
 
   it('nome repetido vira 409, ao criar e ao editar', async () => {
-    const { service, habits } = setup();
+    const { service, habits, manager } = setup();
     habits.save.mockRejectedValue(pgError('23505'));
-    habits.update.mockRejectedValue(pgError('23505'));
+    manager.update.mockRejectedValue(pgError('23505'));
 
     const conflict = new ConflictException(HABIT_NAME_TAKEN);
     await expect(
@@ -209,18 +236,90 @@ describe('HabitsService', () => {
   });
 
   it('edita e exclui filtrando pelo dono', async () => {
-    const { service, habits } = setup();
+    const { service, habits, manager } = setup();
 
-    await service.update(USER, HABIT, { weeklyGoal: 4 });
+    await service.update(USER, HABIT, { weeklyGoal: 4, today: '2026-12-31' });
     await service.remove(USER, HABIT);
 
     const own = { id: HABIT, userId: USER };
-    expect(habits.update).toHaveBeenCalledWith(own, { weeklyGoal: 4 });
+    expect(manager.findOne).toHaveBeenCalledWith(Habit, {
+      where: own,
+      lock: { mode: 'for_no_key_update' },
+    });
+    // O `today` só escolhe a semana: não é uma coluna do hábito.
+    expect(manager.update).toHaveBeenCalledWith(
+      Habit,
+      { id: HABIT },
+      { weeklyGoal: 4 },
+    );
     expect(habits.delete).toHaveBeenCalledWith(own);
   });
 
+  it.each([
+    ['numa quinta', '2026-12-31', '2026-12-26'],
+    ['no domingo, primeiro dia da semana', '2026-12-27', '2026-12-26'],
+    ['no sábado, último dia dela', '2027-01-02', '2026-12-26'],
+  ])(
+    'mudar a meta %s guarda a antiga até o sábado anterior',
+    async (_, today, to) => {
+      const { service, insertGoal } = setup();
+
+      await service.update(USER, HABIT, { weeklyGoal: 5, today });
+
+      expect(insertGoal.into).toHaveBeenCalledWith(HabitPastGoal);
+      expect(insertGoal.values).toHaveBeenCalledWith({
+        habitId: HABIT,
+        to,
+        weeklyGoal: 3,
+      });
+      // Outra mudança na mesma semana: fica a que valia antes dela.
+      expect(insertGoal.orIgnore).toHaveBeenCalled();
+    },
+  );
+
+  it('sem o dia da pessoa, usa o do servidor', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T15:00:00Z') });
+    const { service, insertGoal } = setup();
+
+    await service.update(USER, HABIT, { weeklyGoal: 5 });
+
+    expect(insertGoal.values).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '2026-12-26' }),
+    );
+    vi.useRealTimers();
+  });
+
+  it('não guarda nada quando a meta fica igual ou nem veio', async () => {
+    const { service, manager, insertGoal } = setup();
+
+    await service.update(USER, HABIT, { weeklyGoal: 3, name: 'Treino' });
+    await service.update(USER, HABIT, { color: 'pink' });
+    await service.update(USER, HABIT, {});
+
+    expect(insertGoal.execute).not.toHaveBeenCalled();
+    expect(manager.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('num hábito criado nesta semana, a meta nova é uma correção', async () => {
+    const { service, manager, insertGoal } = setup();
+    const today = '2026-12-31';
+    const createdOn = (day: string) =>
+      manager.findOne.mockResolvedValue(
+        Object.assign({}, habit, { createdAt: new Date(`${day}T12:00:00Z`) }),
+      );
+
+    createdOn('2026-12-27');
+    await service.update(USER, HABIT, { weeklyGoal: 5, today });
+    expect(insertGoal.execute).not.toHaveBeenCalled();
+
+    createdOn('2026-12-26');
+    await service.update(USER, HABIT, { weeklyGoal: 5, today });
+    expect(insertGoal.execute).toHaveBeenCalledOnce();
+  });
+
   it('hábito de outra pessoa (ou inexistente) responde 404 em tudo', async () => {
-    const { service, habits, checks, insert } = setup();
+    const { service, habits, checks, insert, manager } = setup();
+    manager.findOne.mockResolvedValue(null);
     habits.update.mockResolvedValue({ affected: 0 });
     habits.delete.mockResolvedValue({ affected: 0 });
     habits.existsBy.mockResolvedValue(false);
