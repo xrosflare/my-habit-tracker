@@ -767,6 +767,71 @@ describe('Cadastro de hábito', () => {
   })
 })
 
+describe('Sequência de semanas', () => {
+  /** Duas semanas na meta (29/11 a 12/12), uma sem nada e a passada, na meta de novo. */
+  const DAYS = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-07', '2026-12-08', '2026-12-09']
+  const CURRENT = ['2026-12-20', '2026-12-22']
+
+  it('no painel, sobe quando a marca de hoje bate a meta, e desce ao desmarcar', async () => {
+    fakeServer({ habits: [GYM], checks: { [GYM.id]: [...DAYS, '2026-12-14', '2026-12-15', '2026-12-16', ...CURRENT] } })
+    const user = await openCalendar()
+    expect(habitRow(/Academia/)).toHaveTextContent('3 semanas seguidas na meta')
+    expect(habitRow(/Academia/)).not.toHaveTextContent('recorde')
+
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('4 semanas seguidas na meta'))
+
+    await user.click(habitRow(/Academia/))
+    await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('3 semanas seguidas na meta'))
+  })
+
+  it('depois de uma semana sem bater, mostra a de agora e o recorde', async () => {
+    fakeServer({ habits: [GYM], checks: { [GYM.id]: [...DAYS, ...CURRENT, TODAY] } })
+    await openCalendar()
+
+    expect(habitRow(/Academia/)).toHaveTextContent('1 semana na meta, recorde: 2')
+  })
+
+  it('sem sequência, o painel não diz nada, e a visão do ano lembra o recorde', async () => {
+    fakeServer({ habits: [GYM, READING], checks: { [GYM.id]: DAYS } })
+    const user = await openCalendar()
+    expect(habitRow(/Academia/)).not.toHaveTextContent('na meta')
+
+    await user.click(screen.getByRole('link', { name: 'Visão do ano' }))
+
+    expect(await screen.findByRole('article', { name: 'Academia' })).toHaveTextContent(
+      'Recorde: 2 semanas seguidas na meta',
+    )
+    expect(screen.getByRole('article', { name: 'Leitura' })).not.toHaveTextContent('na meta')
+  })
+
+  it('uma semana justificada no meio não quebra, no painel e na visão do ano', async () => {
+    const excuse: HabitExcuse = {
+      id: 'e-1',
+      habitId: GYM.id,
+      reason: 'Gripe',
+      from: '2026-12-13',
+      to: '2026-12-19',
+      swaps: [],
+    }
+    fakeServer({ habits: [GYM], checks: { [GYM.id]: [...DAYS, ...CURRENT, TODAY] }, excuses: [excuse] })
+    const user = await openCalendar()
+    expect(habitRow(/Academia/)).toHaveTextContent('3 semanas seguidas na meta')
+
+    await user.click(screen.getByRole('link', { name: 'Visão do ano' }))
+    expect(await screen.findByRole('article', { name: 'Academia' })).toHaveTextContent('3 semanas seguidas na meta')
+  })
+
+  it('num hábito arquivado, fica só o recorde', async () => {
+    window.history.replaceState(null, '', '/ano')
+    const archivedAt = '2026-12-26T12:00:00.000Z'
+    fakeServer({ habits: [{ ...GYM, archivedAt }], checks: { [GYM.id]: [...CURRENT, TODAY] } })
+    render(<App />)
+
+    expect(await screen.findByRole('article', { name: 'Academia' })).toHaveTextContent('Recorde: 1 semana na meta')
+  })
+})
+
 describe('Arquivar um hábito', () => {
   const ARCHIVED: Habit = { ...GYM, archivedAt: '2026-11-20T12:00:00.000Z' }
   const checks = { [GYM.id]: ['2026-12-09'] }

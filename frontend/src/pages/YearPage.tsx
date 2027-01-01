@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { habitsApi } from '../api/client'
-import type { Habit, HabitHistory } from '../api/types'
+import type { Habit, HabitExcuse, HabitHistory } from '../api/types'
 import { Sheet, SheetArrow } from '../components/Sheet'
 import sheet from '../components/Sheet.module.css'
 import { unarchiveMessages } from '../habits/archive'
 import { HabitYear } from '../habits/HabitYear'
+import { streakOf } from '../habits/streak'
 import { firstYear, summarizeYear } from '../habits/yearSummary'
 import { addYears, parseYear, yearOf } from '../lib/calendar'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
@@ -19,6 +20,7 @@ export function YearPage() {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const [habits, setHabits] = useState<HabitHistory[] | 'loading' | 'error'>('loading')
+  const [excuses, setExcuses] = useState<HabitExcuse[]>([])
   const [attempt, setAttempt] = useState(0)
 
   // Ano inválido ou que ainda não chegou na URL: mostra o atual.
@@ -29,9 +31,11 @@ export function YearPage() {
 
   useEffect(() => {
     let cancelled = false
-    habitsApi.history().then(
-      (history) => {
-        if (!cancelled) setHabits(history)
+    Promise.all([habitsApi.history(), habitsApi.excuses()]).then(
+      ([history, saved]) => {
+        if (cancelled) return
+        setHabits(history)
+        setExcuses(saved)
       },
       () => {
         if (!cancelled) setHabits('error')
@@ -128,7 +132,14 @@ export function YearPage() {
         )}
 
         {summaries.map(({ habit, summary }) => (
-          <HabitYear key={habit.id} habit={habit} year={year} summary={summary} onUnarchive={unarchive} />
+          <HabitYear
+            key={habit.id}
+            habit={habit}
+            year={year}
+            summary={summary}
+            streak={streakOf(habit, habit.days, excuses, today)}
+            onUnarchive={unarchive}
+          />
         ))}
       </Sheet>
     </main>

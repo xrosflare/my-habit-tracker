@@ -9,6 +9,7 @@ import { coveredTimes, excuseOf, formatPeriod } from './excuses'
 import { goalOn, withGoal, type GoalOn } from './goals'
 import { unarchiveMessages } from './archive'
 import type { MonthProgress } from './monthGoal'
+import { streakOf, type Streak } from './streak'
 import { swapName, swapOf } from './swaps'
 import { firstMonth } from './yearSummary'
 
@@ -74,6 +75,8 @@ export interface HabitCalendar {
   swapDays: (excuse: HabitExcuse) => string[]
   /** Quantas vezes da meta as justificativas cobrem na semana do dia. */
   weekCovered: (habit: Habit, day: string) => number
+  /** As semanas seguidas com a meta batida, até hoje. */
+  streak: (habitId: string) => Streak
   /** Como o hábito vai no mês de hoje, seja qual for o mês mostrado. */
   monthProgress: (habit: Habit) => MonthProgress
   /** Marca ou desmarca o dia. O resultado sai num aviso. */
@@ -243,6 +246,20 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     (habit: Habit, day: string) => coveredIn(habit.id, (item) => goalOn(habit, item), weekOf(day)),
     [coveredIn],
   )
+
+  // Percorre todas as semanas de cada hábito: só de novo quando algo muda.
+  const streaks = useMemo(() => {
+    const days = new Map<string, string[]>((habits ?? []).map(({ id }) => [id, []]))
+    for (const key of checks ?? []) {
+      const [habitId, day] = key.split('|')
+      days.get(habitId)?.push(day)
+    }
+    return new Map(
+      (habits ?? []).map((habit) => [habit.id, streakOf(habit, days.get(habit.id) ?? [], excuses ?? [], today)]),
+    )
+  }, [checks, excuses, habits, today])
+
+  const streak = useCallback((habitId: string) => streaks.get(habitId) ?? { current: 0, best: 0 }, [streaks])
 
   const createdOn = data?.createdOn
   const startedOn = data?.startedOn
@@ -492,6 +509,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
       swapCount,
       swapDays,
       weekCovered,
+      streak,
       monthProgress,
       toggle,
       save,
@@ -519,6 +537,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
       swapCount,
       swapDays,
       weekCovered,
+      streak,
       monthProgress,
       toggle,
       save,

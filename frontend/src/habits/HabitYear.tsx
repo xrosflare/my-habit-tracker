@@ -3,6 +3,7 @@ import type { Habit } from '../api/types'
 import { formatFullDay } from '../lib/calendar'
 import { times } from '../lib/text'
 import { Stamp } from './Stamp'
+import { describeStreak, type Streak } from './streak'
 import { YearBars } from './YearBars'
 import type { YearSummary } from './yearSummary'
 import styles from './HabitYear.module.css'
@@ -11,14 +12,17 @@ interface HabitYearProps {
   habit: Habit
   year: string
   summary: YearSummary
+  streak: Streak
   /** Volta a acompanhar um hábito arquivado. Rejeita se a API recusar. */
   onUnarchive: (habit: Habit) => Promise<void>
 }
 
 /** Um hábito na visão do ano: quando começou, quantas vezes foi feito e mês a mês. */
-export function HabitYear({ habit, year, summary, onUnarchive }: HabitYearProps) {
+export function HabitYear({ habit, year, summary, streak, onUnarchive }: HabitYearProps) {
   const nameId = useId()
   const [busy, setBusy] = useState(false)
+  // Um hábito arquivado não está em sequência nenhuma: fica o recorde.
+  const streakText = describeStreak(summary.archivedOn ? { ...streak, current: 0 } : streak)
 
   function handleUnarchive() {
     setBusy(true)
@@ -49,6 +53,7 @@ export function HabitYear({ habit, year, summary, onUnarchive }: HabitYearProps)
           <p className={styles.counts}>
             {times(summary.inYear)} em {year}, {summary.total} no total
           </p>
+          {streakText && <p>{streakText}</p>}
           {summary.archivedOn && (
             <button
               type="button"

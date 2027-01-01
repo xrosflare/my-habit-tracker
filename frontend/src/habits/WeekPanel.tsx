@@ -4,6 +4,7 @@ import { ExcuseButton } from './ExcuseButton'
 import { GoalBar } from './GoalBar'
 import line from './HabitLine.module.css'
 import { StampButton } from './StampButton'
+import { weeksInRow } from './streak'
 import { SwapButton } from './SwapButton'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './WeekPanel.module.css'
@@ -20,7 +21,7 @@ interface WeekPanelProps {
   onSwap: (habit: Habit, excuse: HabitExcuse, day: string) => void
 }
 
-/** A semana de hoje: quanto falta para a meta de cada hábito, quantas vezes ele foi feito no mês, e o carimbo de hoje. */
+/** A semana de hoje: quanto falta para a meta de cada hábito, as vezes no mês, a sequência de semanas e o carimbo de hoje. */
 export function WeekPanel({
   habits,
   hasArchived,
@@ -56,6 +57,7 @@ export function WeekPanel({
               const excusable = checked ? addDays(today, 1) : today
               const excused = calendar.excusedCount(habit.id, today)
               const swaps = calendar.swapCount(habit.id, today)
+              const { current, best } = calendar.streak(habit.id)
               const excuseToday = checked ? null : calendar.excuseOn(habit.id, today)
               return (
                 <li key={habit.id} className={`${styles.item} ${styles.line} ${line.line}`}>
@@ -74,6 +76,11 @@ export function WeekPanel({
                     <Tally count={calendar.monthCount(habit.id, today)}>
                       {(count) => `${count === 1 ? 'vez' : 'vezes'} em ${formatMonth(monthOf(today))}`}
                     </Tally>
+                    {current > 0 && (
+                      <Tally count={current}>
+                        {(count) => `${weeksInRow(count)}${best > count ? `, recorde: ${best}` : ''}`}
+                      </Tally>
+                    )}
                     {excused > 0 && (
                       <Tally count={excused}>
                         {(count) => (count === 1 ? 'dia justificado' : 'dias justificados')}
@@ -141,7 +148,7 @@ function Progress({ count, covered, goal }: { count: number; covered: number; go
   )
 }
 
-/** Uma contagem do mês corrente. O número é grande, como o de um dia da folhinha. */
+/** Uma contagem do hábito. O número é grande, como o de um dia da folhinha. */
 function Tally({ count, children }: { count: number; children: (count: number) => string }) {
   return (
     <span className={styles.tally}>
