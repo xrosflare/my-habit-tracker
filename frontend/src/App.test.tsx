@@ -703,6 +703,18 @@ describe('Cadastro de hábito', () => {
     ])
   })
 
+  it('com mais de uma meta no passado, a janela não diz que todas as semanas tinham a última', async () => {
+    fakeServer({ habits: [{ ...GYM, pastGoals: [{ to: '2026-11-21', weeklyGoal: 2 }] }] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    await user.click(screen.getByRole('radio', { name: '5' }))
+
+    expect(
+      screen.getByText('Vale desta semana em diante. As que já passaram ficam com a meta que tinham.'),
+    ).toBeVisible()
+  })
+
   it('a meta nova vale desta semana em diante: as semanas antigas ficam com a delas', async () => {
     fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-12-14', '2026-12-16', '2026-12-18', '2026-12-21'] } })
     const user = await openCalendar()

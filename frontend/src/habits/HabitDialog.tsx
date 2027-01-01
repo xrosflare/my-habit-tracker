@@ -77,6 +77,7 @@ export function HabitDialog({
   const hint = (text: string) => (busy ? `Espere: o hábito está sendo ${BUSY[busy]}` : text)
   /** A meta com que ficam as semanas que já passaram, se ela é outra. */
   const oldGoal = progress?.goalWith(weeklyGoal)(lastWeekEnd(progress.today))
+  const manyGoals = progress && habit?.pastGoals.some(({ to }) => to < lastWeekEnd(progress.today))
   const goalChanges = habit && weeklyGoal !== habit.weeklyGoal && oldGoal !== undefined && oldGoal !== weeklyGoal
   const namesake = habit ? undefined : archivedNamed(name, archived)
 
@@ -210,7 +211,8 @@ export function HabitDialog({
               <p className={styles.hint}>{goalText(weeklyGoal)}</p>
               {goalChanges && (
                 <p className={styles.hint}>
-                  Vale desta semana em diante. As que já passaram continuam com {times(oldGoal)}.
+                  Vale desta semana em diante. As que já passaram{' '}
+                  {manyGoals ? 'ficam com a meta que tinham' : `continuam com ${times(oldGoal)}`}.
                 </p>
               )}
             </fieldset>
