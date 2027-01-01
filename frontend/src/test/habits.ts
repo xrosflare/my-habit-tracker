@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, SwapChoice, User } from '../api/types'
+import type { ExcuseInput, Habit, HabitExcuse, HabitHistory, HabitInput, SwapChoice, User } from '../api/types'
 import { withGoal } from '../habits/goals'
 import { dayOfInstant } from '../lib/calendar'
 import { json } from './api'
@@ -68,7 +68,7 @@ export function fakeServer({
   const state = {
     user,
     habits: [...habits],
-    checks: Object.entries(checks).flatMap(([habitId, days]) => days.map((date): HabitCheck => ({ habitId, date }))),
+    checks: Object.entries(checks).flatMap(([habitId, days]) => days.map((date) => ({ habitId, date }))),
     excuses: [...excuses],
     answers,
   }
@@ -99,21 +99,10 @@ export function fakeServer({
     }
     if (route === 'GET /api/habits/history') {
       const history = state.habits.map((habit): HabitHistory => {
-        const months = state.checks.filter((check) => check.habitId === habit.id).map(({ date }) => date.slice(0, 7))
-        return {
-          ...habit,
-          createdAt: createdOf(habit),
-          months: [...new Set(months)]
-            .sort()
-            .map((month) => ({ month, count: months.filter((item) => item === month).length })),
-        }
+        const days = state.checks.filter((check) => check.habitId === habit.id).map(({ date }) => date)
+        return { ...habit, createdAt: createdOf(habit), days: [...new Set(days)].sort() }
       })
       return json(200, history)
-    }
-    if (route === 'GET /api/habits/checks') {
-      const from = url.searchParams.get('from')!
-      const to = url.searchParams.get('to')!
-      return json(200, state.checks.filter((check) => check.date >= from && check.date <= to))
     }
     if (route === 'GET /api/habits/excuses') return json(200, state.excuses)
     if (detail === 'swaps') {

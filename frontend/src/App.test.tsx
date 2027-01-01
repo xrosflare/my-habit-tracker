@@ -570,7 +570,7 @@ describe('Calendário', () => {
     const { answer, release } = heldResponse()
 
     // A leitura do mês anterior sai antes da marca e só responde depois dela.
-    server.state.answers = { 'GET /api/habits/checks': answer }
+    server.state.answers = { 'GET /api/habits/history': answer }
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
     server.state.answers = {}
     await user.click(habitRow(/Academia/))
@@ -1094,18 +1094,17 @@ describe('Justificativas', () => {
   it('ao trocar de mês, só mostra a pausa depois de saber o que foi feito', async () => {
     const day = '2026-11-10'
     const api = server({
-      checks: { [MUAY_THAI.id]: [day] },
       excuses: [{ ...SUSPENDED, from: day, to: '2026-11-11' }],
     })
     const user = await openCalendar()
     const { answer, release } = heldResponse()
-    api.state.answers = { 'GET /api/habits/checks': answer }
+    api.state.answers = { 'GET /api/habits/history': answer }
 
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
-    // Sem as marcas de novembro, o dia 10, que foi feito, passaria por justificado.
+    // O dia 10 foi feito em outro aparelho: antes da resposta, passaria por justificado.
     expect(within(dayButton('10 de novembro')).queryByTestId('justificado')).not.toBeInTheDocument()
 
-    await act(async () => release(json(200, [{ habitId: MUAY_THAI.id, date: day }])))
+    await act(async () => release(json(200, [{ ...MUAY_THAI, createdAt: '2026-03-03T12:00:00.000Z', days: [day] }])))
     await waitFor(() => expect(within(dayButton('11 de novembro')).getByTestId('justificado')).toBeInTheDocument())
     expect(dayButton('10 de novembro')).toHaveAccessibleName(/Feito: Muay thai$/)
   })

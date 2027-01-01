@@ -1,4 +1,3 @@
-import type { HabitCheck } from './habit-check.entity.js';
 import type { HabitExcuse } from './habit-excuse.entity.js';
 import type { HabitSwap } from './habit-swap.entity.js';
 import type { Habit, HabitColor, HabitIcon } from './habit.entity.js';
@@ -22,11 +21,6 @@ export interface HabitResponse {
   archivedAt: string | null;
 }
 
-export interface HabitCheckResponse {
-  habitId: string;
-  date: string;
-}
-
 export interface HabitSwapResponse {
   date: string;
   activity: string;
@@ -45,17 +39,10 @@ export interface HabitExcuseResponse {
   swaps: HabitSwapResponse[];
 }
 
-export interface MonthCount {
-  /** `AAAA-MM` */
-  month: string;
-  /** Dias em que o hábito foi feito no mês. */
-  count: number;
-}
-
 export interface HabitHistoryResponse extends HabitResponse {
   createdAt: string;
-  /** Só os meses com alguma marca, do mais antigo ao mais novo. */
-  months: MonthCount[];
+  /** Todos os dias feitos (`AAAA-MM-DD`), do mais antigo ao mais novo. */
+  days: string[];
 }
 
 /** O hábito precisa vir com `pastGoals`. */
@@ -72,10 +59,6 @@ export function toHabitResponse(habit: Habit): HabitResponse {
     icon: habit.icon,
     archivedAt: habit.archivedAt?.toISOString() ?? null,
   };
-}
-
-export function toHabitCheckResponse(check: HabitCheck): HabitCheckResponse {
-  return { habitId: check.habitId, date: check.date };
 }
 
 export function toHabitExcuseResponse(

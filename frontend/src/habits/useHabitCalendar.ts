@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { habitsApi } from '../api/client'
-import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, SwapChoice } from '../api/types'
+import type { ExcuseInput, Habit, HabitExcuse, HabitHistory, HabitInput, SwapChoice } from '../api/types'
 import { dayOfInstant, daysIn, formatDay, monthOf, monthRange, weekOf, type DayRange } from '../lib/calendar'
 import { useToast } from '../toast/context'
 import { failure } from '../toast/failure'
@@ -14,19 +14,10 @@ import { firstMonth } from './yearSummary'
 
 const checkKey = (habitId: string, day: string) => `${habitId}|${day}`
 
-/** O mês inteiro, com as semanas das pontas completas, para contar a meta delas. */
-function sheetRange(month: string): DayRange {
-  const { from, to } = monthRange(month)
-  return { from: weekOf(from).from, to: weekOf(to).to }
-}
-
 /** Dias feitos antes do mês, por hábito. */
 function countBefore(month: string, history: HabitHistory[]): ReadonlyMap<string, number> {
   return new Map(
-    history.map(({ id, months }) => [
-      id,
-      months.filter((item) => item.month < month).reduce((total, { count }) => total + count, 0),
-    ]),
+history.map(({ id, days }) => [id, days.filter((day) => monthOf(day) < month).length]),
   )
 }
 
@@ -41,6 +32,7 @@ interface Loaded {
   key: string
   /** Os ativos e os arquivados, do mais antigo ao mais novo. */
   habits: Habit[]
+  /** Todos os dias feitos, de todos os meses. */
   checks: ReadonlySet<string>
   /**
    * Dias feitos antes do mês mostrado, por hábito. Só se marca o mês mostrado ou
@@ -103,7 +95,7 @@ export interface HabitCalendar {
   retry: () => void
 }
 
-/** Hábitos e marcas do usuário para o mês mostrado e o mês de hoje. */
+/** Hábitos e marcas do usuário. Relê tudo ao trocar de mês, para pegar o que foi marcado em outro aparelho. */
 export function useHabitCalendar(month: string, today: string): HabitCalendar {
   const toast = useToast()
   const [data, setData] = useState<Loaded | null>(null)
@@ -115,25 +107,22 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
   const writes = useRef(0)
 
   const currentMonth = monthOf(today)
-  const key = `${month}|${currentMonth}|${attempt}`
+  const key = `${month}|${attempt}`
 
   useEffect(() => {
     let cancelled = false
 
     async function load() {
-      // O mês de hoje vem sempre: o painel conta a semana e o mês dele.
-      const ranges = [...new Set([month, currentMonth])].map(sheetRange)
       for (;;) {
         const before = writes.current
-        const [habits, history, excuses, ...lists] = await Promise.all([
+        const [habits, history, excuses] = await Promise.all([
           habitsApi.list(),
           habitsApi.history(),
           habitsApi.excuses(),
-          ...ranges.map(({ from, to }) => habitsApi.checks(from, to)),
-        ] as [Promise<Habit[]>, Promise<HabitHistory[]>, Promise<HabitExcuse[]>, ...Promise<HabitCheck[]>[]])
+        ])
         if (cancelled) return
         if (writes.current !== before) continue
-        const checks = new Set(lists.flat().map(({ habitId, date }) => checkKey(habitId, date)))
+        const checks = new Set(history.flatMap(({ id, days }) => days.map((day) => checkKey(id, day))))
         setData({
           key,
           habits,
@@ -153,14 +142,14 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     return () => {
       cancelled = true
     }
-  }, [key, month, currentMonth])
+  }, [key, month])
 
   const status = data?.key === key ? 'ready' : failedKey === key ? 'error' : 'loading'
   const all = data?.habits
   const habits = useMemo(() => all?.filter(({ archivedAt }) => archivedAt === null) ?? null, [all])
   const archived = useMemo(() => all?.filter(({ archivedAt }) => archivedAt !== null) ?? [], [all])
   const checks = data?.checks
-  // Enquanto o mês não chega, só há marcas da ponta dele: a conta sairia errada.
+  // Até a resposta chegar, `before` ainda é a conta do outro mês.
   const before = status === 'ready' ? data?.before : undefined
 
   const isChecked = useCallback(
@@ -231,7 +220,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
 
   const swapDays = useCallback(
     ({ habitId, from, to }: HabitExcuse) =>
-      // Dos outros meses não se sabe o que foi feito. Uma justificativa vai no máximo até um ano.
+      // Só os meses à vista: uma justificativa pode ter um ano, e seriam dias demais para escolher.
       daysIn({ from, to: to < today ? to : today }).filter(
         (day) => [month, currentMonth].includes(monthOf(day)) && !isChecked(habitId, day),
       ),

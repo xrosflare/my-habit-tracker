@@ -8,6 +8,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import type {
   HabitExcuseResponse,
+  HabitHistoryResponse,
   HabitResponse,
 } from '../src/habits/habit.response.js';
 import {
@@ -56,6 +57,13 @@ describe('Justificativas (e2e)', () => {
     );
   };
 
+  const doneDays = async (session: Session, habitId: string) => {
+    const response = await as(session, 'get', '/history').expect(200);
+    return (response.body as HabitHistoryResponse[]).find(
+      (item) => item.id === habitId,
+    )?.days;
+  };
+
   beforeAll(async () => {
     const started = await createApp();
     app = started.app;
@@ -95,14 +103,7 @@ describe('Justificativas (e2e)', () => {
     const habitId = await createHabit(ana, 'e2e sem marca');
     await as(ana, 'post', `/${habitId}/excuses`).send(suspended).expect(201);
 
-    const checks = await as(
-      ana,
-      'get',
-      '/checks?from=2026-12-27&to=2027-01-09',
-    ).expect(200);
-    expect(checks.body).not.toContainEqual(
-      expect.objectContaining({ habitId }),
-    );
+    expect(await doneDays(ana, habitId)).toEqual([]);
   });
 
   it('recusa corpo inválido (400)', async () => {
@@ -226,17 +227,6 @@ describe('Justificativas (e2e)', () => {
         .send(past)
         .expect(201);
       return (response.body as HabitExcuseResponse).id;
-    };
-
-    const doneDays = async (session: Session, habitId: string) => {
-      const response = await as(
-        session,
-        'get',
-        '/checks?from=2026-01-01&to=2026-01-31',
-      ).expect(200);
-      return (response.body as { habitId: string; date: string }[])
-        .filter((check) => check.habitId === habitId)
-        .map((check) => check.date);
     };
 
     it('uma atividade por dia; trocar de novo substitui, e nada desfaz', async () => {

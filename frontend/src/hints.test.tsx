@@ -387,11 +387,10 @@ describe('O que a dica diz', () => {
   })
 
   it('no carimbo, não arrisca um número enquanto o mês não carregou', async () => {
-    // 29 de novembro já vem com a folha de dezembro; 3 de novembro, não.
     const server = fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-11-03', '2026-11-29'] } })
     const user = await openCalendar()
     const { answer, release } = heldResponse()
-    server.state.answers = { 'GET /api/habits/checks': answer }
+    server.state.answers = { 'GET /api/habits/history': answer }
 
     await user.click(button('Mês anterior'))
     expect(dayButton('29 de novembro').querySelector('[data-filled]')).toHaveAttribute(

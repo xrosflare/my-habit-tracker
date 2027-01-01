@@ -1,6 +1,5 @@
 import {
   checkDateParam,
-  checksQuerySchema,
   createHabitSchema,
   updateHabitSchema,
 } from './habits.schemas.js';
@@ -155,41 +154,4 @@ describe('checkDateParam', () => {
       );
     },
   );
-});
-
-describe('checksQuerySchema', () => {
-  it('aceita um dia só e o intervalo máximo de 62 dias', () => {
-    expect(
-      checksQuerySchema.safeParse({ from: '2026-12-01', to: '2026-12-01' })
-        .success,
-    ).toBe(true);
-    expect(
-      checksQuerySchema.safeParse({ from: '2026-01-01', to: '2026-03-03' })
-        .success,
-    ).toBe(true);
-  });
-
-  it('recusa intervalo maior que 62 dias', () => {
-    expect(
-      messages(
-        checksQuerySchema.safeParse({ from: '2026-01-01', to: '2026-03-04' }),
-      ),
-    ).toEqual(['Consulte no máximo 62 dias por vez']);
-  });
-
-  it('com a data errada, diz só isso, sem comparar as duas', () => {
-    expect(
-      messages(
-        checksQuerySchema.safeParse({ from: 'ontem', to: '2026-12-01' }),
-      ),
-    ).toEqual(['Informe a data como AAAA-MM-DD']);
-  });
-
-  it('recusa intervalo invertido', () => {
-    expect(
-      messages(
-        checksQuerySchema.safeParse({ from: '2026-12-02', to: '2026-12-01' }),
-      ),
-    ).toEqual(['A data final deve ser igual ou posterior à inicial']);
-  });
 });

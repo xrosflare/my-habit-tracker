@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, IsNull, Repository, type EntityManager } from 'typeorm';
+import { IsNull, Repository, type EntityManager } from 'typeorm';
 import {
   isPgError,
   PG_FOREIGN_KEY_VIOLATION,
@@ -14,16 +14,12 @@ import { HabitCheck } from './habit-check.entity.js';
 import { HabitPastGoal } from './habit-past-goal.entity.js';
 import { Habit } from './habit.entity.js';
 import {
-  toHabitCheckResponse,
   toHabitResponse,
-  type HabitCheckResponse,
   type HabitHistoryResponse,
   type HabitResponse,
-  type MonthCount,
 } from './habit.response.js';
 import {
   DAY_MS,
-  type ChecksQuery,
   type CreateHabitDto,
   type UpdateHabitDto,
 } from './habits.schemas.js';
@@ -136,44 +132,31 @@ export class HabitsService {
     if (!affected) throw new NotFoundException(HABIT_NOT_FOUND);
   }
 
-  /** Marcas de todos os hábitos do usuário no intervalo, com as pontas. */
-  async findChecks(
-    userId: string,
-    { from, to }: ChecksQuery,
-  ): Promise<HabitCheckResponse[]> {
-    const checks = await this.checks.find({
-      where: { habit: { userId }, date: Between(from, to) },
-      order: { date: 'ASC' },
-    });
-    return checks.map(toHabitCheckResponse);
-  }
-
   /**
-   * A história de cada hábito: quando foi criado e quantos dias foi feito em
-   * cada mês, desde a primeira marca. Vem tudo de uma vez (no máximo doze
-   * linhas por ano e hábito), e a tela troca de ano sem buscar de novo.
+   * A história de cada hábito: quando foi criado e todos os dias em que foi feito.
+   * Vem tudo de uma vez (no máximo 366 datas por ano e hábito): a tela troca de ano
+   * sem buscar de novo e conta a sequência de semanas, que atravessa meses e anos.
    */
   async findHistory(userId: string): Promise<HabitHistoryResponse[]> {
-    const [habits, counts] = await Promise.all([
+    const [habits, marks] = await Promise.all([
       this.habits.find({ where: { userId }, ...WITH_GOALS }),
       this.checks
         .createQueryBuilder('mark')
         .innerJoin('mark.habit', 'habit')
         .select('mark.habitId', 'habitId')
-        .addSelect(`to_char(mark.date, 'YYYY-MM')`, 'month')
-        .addSelect('COUNT(*)::int', 'count')
+        .addSelect(
+          `array_agg(to_char(mark.date, 'YYYY-MM-DD') ORDER BY mark.date)`,
+          'days',
+        )
         .where('habit.userId = :userId', { userId })
         .groupBy('mark.habitId')
-        .addGroupBy('month')
-        .orderBy('month', 'ASC')
-        .getRawMany<MonthCount & { habitId: string }>(),
+        .getRawMany<{ habitId: string; days: string[] }>(),
     ]);
+    const daysOf = new Map(marks.map(({ habitId, days }) => [habitId, days]));
     return habits.map((habit) => ({
       ...toHabitResponse(habit),
       createdAt: habit.createdAt.toISOString(),
-      months: counts
-        .filter((item) => item.habitId === habit.id)
-        .map(({ month, count }) => ({ month, count })),
+      days: daysOf.get(habit.id) ?? [],
     }));
   }
 

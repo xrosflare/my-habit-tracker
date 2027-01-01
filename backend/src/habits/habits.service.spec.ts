@@ -100,7 +100,7 @@ describe('HabitsService', () => {
     );
   });
 
-  it('a história junta a criação e a contagem por mês de cada hábito', async () => {
+  it('a história junta a criação e os dias feitos de cada hábito', async () => {
     const { service, habits, checks } = setup();
     const other = Object.assign({}, habit, { id: 'habito-2', name: 'Leitura' });
     habits.find.mockResolvedValue([habit, other]);
@@ -110,12 +110,11 @@ describe('HabitsService', () => {
       addSelect: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       groupBy: vi.fn().mockReturnThis(),
-      addGroupBy: vi.fn().mockReturnThis(),
-      orderBy: vi.fn().mockReturnThis(),
-      getRawMany: vi.fn().mockResolvedValue([
-        { habitId: HABIT, month: '2026-03', count: 4 },
-        { habitId: HABIT, month: '2026-04', count: 9 },
-      ]),
+      getRawMany: vi
+        .fn()
+        .mockResolvedValue([
+          { habitId: HABIT, days: ['2026-03-31', '2026-04-01'] },
+        ]),
     };
     checks.createQueryBuilder.mockReturnValue(query as never);
 
@@ -129,12 +128,9 @@ describe('HabitsService', () => {
         icon: 'dumbbell',
         archivedAt: null,
         createdAt: '2026-03-03T12:00:00.000Z',
-        months: [
-          { month: '2026-03', count: 4 },
-          { month: '2026-04', count: 9 },
-        ],
+        days: ['2026-03-31', '2026-04-01'],
       },
-      expect.objectContaining({ id: 'habito-2', months: [] }),
+      expect.objectContaining({ id: 'habito-2', days: [] }),
     ]);
     expect(habits.find).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: USER } }),

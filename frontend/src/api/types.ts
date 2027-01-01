@@ -72,11 +72,11 @@ export interface Habit extends HabitInput {
   archivedAt: string | null
 }
 
-/** O hábito com a data de criação e os dias feitos em cada mês, de todos os anos. */
+/** O hábito com a data de criação e os dias feitos, de todos os anos. */
 export interface HabitHistory extends Habit {
   createdAt: string
-  /** Só os meses (`AAAA-MM`) com alguma marca. */
-  months: { month: string; count: number }[]
+  /** Os dias feitos (`AAAA-MM-DD`), do mais antigo ao mais novo. */
+  days: string[]
 }
 
 /** Por que o hábito não pôde ser feito, do primeiro ao último dia, com as pontas. */
@@ -107,10 +107,4 @@ export interface HabitExcuse extends ExcuseInput {
   habitId: string
   /** No máximo uma por dia. */
   swaps: HabitSwap[]
-}
-
-/** Um dia (`AAAA-MM-DD`) em que o hábito foi feito. */
-export interface HabitCheck {
-  habitId: string
-  date: string
 }

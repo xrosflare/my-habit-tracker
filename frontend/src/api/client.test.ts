@@ -83,14 +83,6 @@ describe('cliente da API', () => {
     ])
   })
 
-  it('consulta as marcas de um intervalo', async () => {
-    const fetchMock = stubFetch(() => json(200, []))
-
-    await habitsApi.checks('2026-12-01', '2026-12-31')
-
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/habits/checks?from=2026-12-01&to=2026-12-31')
-  })
-
   it('busca a história dos hábitos', async () => {
     const fetchMock = stubFetch(() => json(200, []))
 

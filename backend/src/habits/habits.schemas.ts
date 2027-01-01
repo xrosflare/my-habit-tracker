@@ -53,22 +53,3 @@ export const updateHabitSchema = createHabitSchema
   .partial()
   .extend({ today: todayField.optional() });
 export type UpdateHabitDto = z.infer<typeof updateHabitSchema>;
-
-/** Maior intervalo por consulta: um mês e as semanas nas pontas, com folga. */
-export const MAX_RANGE_DAYS = 62;
-
-export const checksQuerySchema = z
-  .object({ from: calendarDate, to: calendarDate })
-  .refine(({ from, to }) => from <= to, {
-    path: ['to'],
-    error: 'A data final deve ser igual ou posterior à inicial',
-  })
-  .refine(
-    ({ from, to }) =>
-      Date.parse(to) - Date.parse(from) < MAX_RANGE_DAYS * DAY_MS,
-    {
-      path: ['to'],
-      error: `Consulte no máximo ${MAX_RANGE_DAYS} dias por vez`,
-    },
-  );
-export type ChecksQuery = z.infer<typeof checksQuerySchema>;

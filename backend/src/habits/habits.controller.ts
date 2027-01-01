@@ -8,23 +8,16 @@ import {
   Patch,
   Post,
   Put,
-  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { idParam } from '../common/schemas.js';
 import { User } from '../users/user.entity.js';
-import type {
-  HabitCheckResponse,
-  HabitHistoryResponse,
-  HabitResponse,
-} from './habit.response.js';
+import type { HabitHistoryResponse, HabitResponse } from './habit.response.js';
 import {
   checkDateParam,
-  checksQuerySchema,
   createHabitSchema,
   updateHabitSchema,
-  type ChecksQuery,
   type CreateHabitDto,
   type UpdateHabitDto,
 } from './habits.schemas.js';
@@ -42,19 +35,10 @@ export class HabitsController {
     return this.habits.findAll(user.id);
   }
 
-  /** Data de criação e dias feitos por mês de cada hábito (visão do ano). */
+  /** Data de criação e todos os dias feitos de cada hábito (sequência e visão do ano). */
   @Get('history')
   findHistory(@CurrentUser() user: User): Promise<HabitHistoryResponse[]> {
     return this.habits.findHistory(user.id);
-  }
-
-  /** Dias marcados entre `from` e `to` (`AAAA-MM-DD`), de todos os hábitos. */
-  @Get('checks')
-  findChecks(
-    @CurrentUser() user: User,
-    @Query({ schema: checksQuerySchema }) query: ChecksQuery,
-  ): Promise<HabitCheckResponse[]> {
-    return this.habits.findChecks(user.id, query);
   }
 
   @Post()

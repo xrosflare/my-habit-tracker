@@ -18,19 +18,19 @@ export interface YearSummary {
   total: number
 }
 
-const sum = (months: { count: number }[]) => months.reduce((total, { count }) => total + count, 0)
-
 /** O primeiro mês da história: o do cadastro ou, se a pessoa marcou dias de antes, o da primeira marca. */
 export function firstMonth(habit: HabitHistory): string {
-  const created = monthOf(dayOfInstant(habit.createdAt))
-  return habit.months.reduce((first, { month }) => (month < first ? month : first), created)
+  const created = dayOfInstant(habit.createdAt)
+  const [first = created] = habit.days
+  return monthOf(first < created ? first : created)
 }
 
 /** O último mês da história: o atual ou, num hábito arquivado, o do arquivamento. */
 function lastMonth(habit: HabitHistory, today: string): string {
   if (!habit.archivedAt) return monthOf(today)
-  const archived = monthOf(dayOfInstant(habit.archivedAt))
-  return habit.months.reduce((last, { month }) => (month > last ? month : last), archived)
+  const archived = dayOfInstant(habit.archivedAt)
+  const last = habit.days.at(-1) ?? archived
+  return monthOf(last > archived ? last : archived)
 }
 
 /** O ano em que a história mais antiga começa: antes dele não há o que mostrar. */
@@ -43,14 +43,14 @@ export function summarizeYear(habit: HabitHistory, year: string, today: string):
   const start = firstMonth(habit)
   if (year < yearOf(start)) return null
 
-  const counts = new Map(habit.months.map(({ month, count }) => [month, count]))
+  const countIn = (prefix: string) => habit.days.filter((day) => day.startsWith(prefix)).length
   const end = lastMonth(habit, today)
   const tracked = (month: string) => month >= start && month <= end
   return {
     createdOn: dayOfInstant(habit.createdAt),
     archivedOn: habit.archivedAt && dayOfInstant(habit.archivedAt),
-    months: monthsOf(year).map((month) => ({ month, count: tracked(month) ? (counts.get(month) ?? 0) : null })),
-    inYear: sum(habit.months.filter(({ month }) => yearOf(month) === year)),
-    total: sum(habit.months),
+    months: monthsOf(year).map((month) => ({ month, count: tracked(month) ? countIn(month) : null })),
+    inYear: countIn(year),
+    total: habit.days.length,
   }
 }

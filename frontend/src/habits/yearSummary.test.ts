@@ -8,7 +8,10 @@ const TODAY = '2026-04-10'
 const habit = (createdAt: string, months: Record<string, number> = {}): HabitHistory => ({
   ...GYM,
   createdAt,
-  months: Object.entries(months).map(([month, count]) => ({ month, count })),
+  // Os primeiros dias de cada mês.
+  days: Object.entries(months)
+    .sort()
+    .flatMap(([month, count]) => Array.from({ length: count }, (_, index) => `${month}-0${index + 1}`)),
 })
 
 const countsOf = (history: HabitHistory, year: string) =>
