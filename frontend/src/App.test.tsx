@@ -1658,6 +1658,33 @@ describe('Visão do ano', () => {
     expect(summary('Leitura')).toHaveTextContent('1 vez em 2026, 1 no total')
   })
 
+  it('mostra os dias justificados e as trocas de cada mês, com os sinais do calendário', async () => {
+    const swaps = [{ date: '2026-11-03', activity: 'Corrida', otherHabitId: null }]
+    const excuse: HabitExcuse = {
+      id: 'e-1',
+      habitId: GYM.id,
+      reason: 'Treino suspenso',
+      from: '2026-10-30',
+      to: '2026-11-06',
+      swaps,
+    }
+    fakeServer({ habits: [GYM, READING], checks: { [GYM.id]: ['2026-11-06'] }, excuses: [excuse] })
+    await openYear()
+
+    expect(months('Academia')[9]).toHaveTextContent('outubro: 0 vezes, 2 dias justificados')
+    expect(months('Academia')[10]).toHaveTextContent('novembro: 1 vez, 5 dias justificados, 1 troca')
+    expect(within(months('Academia')[9]).getByTestId('justificado')).toBeInTheDocument()
+    expect(within(months('Academia')[9]).queryByTestId('trocado')).not.toBeInTheDocument()
+    expect(within(months('Academia')[10]).getByTestId('trocado').closest('[title]')).toHaveAttribute(
+      'title',
+      '“Academia” em novembro: 5 dias justificados, 1 troca',
+    )
+    expect(summary('Academia')).toHaveTextContent('7 dias justificados em 2026')
+    expect(summary('Academia')).toHaveTextContent('1 troca')
+    expect(months('Academia')[11]).toHaveTextContent(/dezembro: 0 vezes$/)
+    expect(summary('Leitura')).not.toHaveTextContent('justificado')
+  })
+
   it('volta aos anos com história, e o total soma todos eles', async () => {
     fakeServer({
       habits: [GYM, READING],

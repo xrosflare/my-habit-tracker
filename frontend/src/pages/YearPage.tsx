@@ -66,7 +66,7 @@ export function YearPage() {
   // Os arquivados ficam no fim, e continuam em todos os anos: é aqui que se reativa.
   const ordered = [...loaded.filter((habit) => !habit.archivedAt), ...loaded.filter((habit) => habit.archivedAt)]
   const summaries = ordered.flatMap((habit) => {
-    const summary = summarizeYear(habit, year, today)
+    const summary = summarizeYear(habit, excuses, year, today)
     return summary ? [{ habit, summary }] : []
   })
 

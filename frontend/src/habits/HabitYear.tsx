@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import type { Habit } from '../api/types'
 import { formatFullDay } from '../lib/calendar'
 import { times } from '../lib/text'
+import { describeExcused } from './excuses'
+import { PauseMark, SwapMark } from './Marks'
 import { Stamp } from './Stamp'
 import { describeStreak, type Streak } from './streak'
 import { YearBars } from './YearBars'
@@ -54,6 +56,19 @@ export function HabitYear({ habit, year, summary, streak, onUnarchive }: HabitYe
             {times(summary.inYear)} em {year}, {summary.total} no total
           </p>
           {streakText && <p>{streakText}</p>}
+          {/* Com os sinais ao lado, a frase é também a legenda deles. */}
+          {summary.excused > 0 && (
+            <p className={styles.excused} data-color={habit.color}>
+              <span title="No calendário, a pausa marca um dia justificado">
+                <PauseMark /> {describeExcused(summary.excused, 0)} em {year}
+              </span>
+              {summary.swapped > 0 && (
+                <span title="No calendário, as setas marcam um dia justificado e trocado por outra atividade">
+                  <SwapMark /> {summary.swapped} {summary.swapped === 1 ? 'troca' : 'trocas'}
+                </span>
+              )}
+            </p>
+          )}
           {summary.archivedOn && (
             <button
               type="button"
@@ -71,7 +86,7 @@ export function HabitYear({ habit, year, summary, streak, onUnarchive }: HabitYe
           )}
         </div>
       </div>
-      <YearBars months={summary.months} color={habit.color} />
+      <YearBars habit={habit} months={summary.months} />
     </article>
   )
 }

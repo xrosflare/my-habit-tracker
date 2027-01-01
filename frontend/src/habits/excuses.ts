@@ -27,5 +27,11 @@ export function coveredTimes(goalOn: GoalOn, range: DayRange, isDone: DayTest, i
 /** "30 de dezembro" ou "30 de dezembro a 5 de janeiro". */
 export const formatPeriod = ({ from, to }: DayRange) => (from === to ? formatDay(from) : formatRange({ from, to }))
 
+/** "2 dias justificados, 1 troca". As trocas são dias justificados também. */
+export function describeExcused(excused: number, swapped: number): string {
+  const days = `${excused} ${excused === 1 ? 'dia justificado' : 'dias justificados'}`
+  return swapped === 0 ? days : `${days}, ${swapped} ${swapped === 1 ? 'troca' : 'trocas'}`
+}
+
 export const excuseOf = (excuses: HabitExcuse[], habitId: string, day: string) =>
   excuses.find((excuse) => excuse.habitId === habitId && excuse.from <= day && day <= excuse.to) ?? null

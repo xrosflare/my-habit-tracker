@@ -131,7 +131,12 @@ describe('Toda tela tem dica no que não se explica sozinho', () => {
   })
 
   it('visão do ano, carregada e com erro', async () => {
-    const server = fakeServer({ habits: [GYM, READING], answers: { 'GET /api/habits/history': failure } })
+    const swaps = [{ date: TODAY, activity: 'Corrida', otherHabitId: null }]
+    const server = fakeServer({
+      habits: [GYM, READING],
+      excuses: [excused(GYM), { ...excused(READING), swaps }],
+      answers: { 'GET /api/habits/history': failure },
+    })
     const user = open('/ano')
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(hintProblems()).toEqual([])

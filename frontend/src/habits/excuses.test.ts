@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HabitExcuse } from '../api/types'
 import { daysIn, type DayRange } from '../lib/calendar'
-import { coveredTimes, excuseOf, formatPeriod } from './excuses'
+import { coveredTimes, describeExcused, excuseOf, formatPeriod } from './excuses'
 
 const DECEMBER = { from: '2026-12-01', to: '2026-12-31' }
 const JANUARY = { from: '2027-01-01', to: '2027-01-31' }
@@ -58,6 +58,16 @@ describe('coveredTimes', () => {
 
   it('sem justificativa, não cobre nada', () => {
     expect(coveredTimes(goal(5), DECEMBER, never, never)).toBe(0)
+  })
+})
+
+describe('describeExcused', () => {
+  it.each([
+    [1, 0, '1 dia justificado'],
+    [2, 1, '2 dias justificados, 1 troca'],
+    [9, 3, '9 dias justificados, 3 trocas'],
+  ])('com %i e %i, diz "%s"', (excused, swapped, text) => {
+    expect(describeExcused(excused, swapped)).toBe(text)
   })
 })
 
