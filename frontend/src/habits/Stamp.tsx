@@ -1,6 +1,7 @@
 import type { HabitColor, HabitIcon } from '../api/types'
 import { initialOf } from '../lib/text'
 import { HABIT_ICON_ART } from './habitIcons'
+import { PauseMark, SwapMark } from './Marks'
 import styles from './Stamp.module.css'
 
 interface StampProps {
@@ -36,8 +37,8 @@ export function Stamp({ name, color, icon, filled = true, mark, size = 'sm', tit
     >
       {Art ? <Art className={styles.art} strokeWidth={2.25} /> : initialOf(name)}
       {mark === 'done' && <DoneMark />}
-      {mark === 'excused' && <PauseMark />}
-      {mark === 'swapped' && <SwapMark />}
+      {mark === 'excused' && <PauseMark className={styles.paused} />}
+      {mark === 'swapped' && <SwapMark className={styles.paused} />}
     </span>
   )
 }
@@ -47,24 +48,6 @@ function DoneMark() {
   return (
     <svg className={styles.done} viewBox="0 0 24 24" data-testid="feito">
       <path d="M1.8 11.2c.6 5.6 2.9 9.6 6 9.6 4 0 9.6-6.9 14.8-17.6C16.8 10.6 11.9 14.8 9.2 14.8c-2.2 0-3.2-1.5-3.5-4.6z" />
-    </svg>
-  )
-}
-
-/** A pausa: dois traços em pé, na mesma tinta do hábito. */
-function PauseMark() {
-  return (
-    <svg className={styles.paused} viewBox="0 0 24 24" data-testid="justificado">
-      <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
-    </svg>
-  )
-}
-
-/** A troca: uma seta que vai e outra que vem. */
-function SwapMark() {
-  return (
-    <svg className={styles.paused} viewBox="0 0 24 24" data-testid="trocado">
-      <path d="M1 5h12V1l9 6.2-9 6.2V9.4H1zM23 14.6H11v-4l-9 6.2 9 6.2v-4h12z" />
     </svg>
   )
 }

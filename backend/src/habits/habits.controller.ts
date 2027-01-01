@@ -8,23 +8,16 @@ import {
   Patch,
   Post,
   Put,
-  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { idParam } from '../common/schemas.js';
 import { User } from '../users/user.entity.js';
-import type {
-  HabitCheckResponse,
-  HabitHistoryResponse,
-  HabitResponse,
-} from './habit.response.js';
+import type { HabitHistoryResponse, HabitResponse } from './habit.response.js';
 import {
   checkDateParam,
-  checksQuerySchema,
   createHabitSchema,
   updateHabitSchema,
-  type ChecksQuery,
   type CreateHabitDto,
   type UpdateHabitDto,
 } from './habits.schemas.js';
@@ -36,24 +29,16 @@ import { HabitsService } from './habits.service.js';
 export class HabitsController {
   constructor(private readonly habits: HabitsService) {}
 
+  /** Os ativos e os arquivados (`archivedAt`): quem separa é a tela. */
   @Get()
   findAll(@CurrentUser() user: User): Promise<HabitResponse[]> {
     return this.habits.findAll(user.id);
   }
 
-  /** Data de criação e dias feitos por mês de cada hábito (visão do ano). */
+  /** Data de criação e todos os dias feitos de cada hábito (sequência e visão do ano). */
   @Get('history')
   findHistory(@CurrentUser() user: User): Promise<HabitHistoryResponse[]> {
     return this.habits.findHistory(user.id);
-  }
-
-  /** Dias marcados entre `from` e `to` (`AAAA-MM-DD`), de todos os hábitos. */
-  @Get('checks')
-  findChecks(
-    @CurrentUser() user: User,
-    @Query({ schema: checksQuerySchema }) query: ChecksQuery,
-  ): Promise<HabitCheckResponse[]> {
-    return this.habits.findChecks(user.id, query);
   }
 
   @Post()
@@ -80,6 +65,25 @@ export class HabitsController {
     @Param('id', { schema: idParam }) id: string,
   ): Promise<void> {
     return this.habits.remove(user.id, id);
+  }
+
+  /** Arquiva: sai das telas do dia a dia, sem perder nada. */
+  @Put(':id/archive')
+  @HttpCode(204)
+  archive(
+    @CurrentUser() user: User,
+    @Param('id', { schema: idParam }) id: string,
+  ): Promise<void> {
+    return this.habits.archive(user.id, id);
+  }
+
+  @Delete(':id/archive')
+  @HttpCode(204)
+  unarchive(
+    @CurrentUser() user: User,
+    @Param('id', { schema: idParam }) id: string,
+  ): Promise<void> {
+    return this.habits.unarchive(user.id, id);
   }
 
   @Put(':id/checks/:date')

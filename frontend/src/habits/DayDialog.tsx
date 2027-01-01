@@ -4,6 +4,7 @@ import { formatDay, formatWeekday } from '../lib/calendar'
 import { capitalize } from '../lib/text'
 import { describeDone } from './doneCount'
 import { ExcuseButton } from './ExcuseButton'
+import { goalOn } from './goals'
 import line from './HabitLine.module.css'
 import { StampButton } from './StampButton'
 import { SwapButton } from './SwapButton'
@@ -44,7 +45,7 @@ export function DayDialog({ day, habits, calendar, onClose, onNew, onExcuse, onS
                       onToggle={() => void calendar.toggle(habit, day)}
                     >
                       <span className={styles.line}>
-                        {calendar.weekCount(habit.id, day)} de {habit.weeklyGoal} na semana
+                        {calendar.weekCount(habit.id, day)} de {goalOn(habit, day)} na semana
                       </span>
                       {/* O mesmo que a dica do carimbo no calendário, para quem não usa mouse. */}
                       {count && <span className={styles.line}>{describeDone(count, day)}</span>}

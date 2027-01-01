@@ -1,21 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { habitsApi } from '../api/client'
-import type { HabitHistory } from '../api/types'
+import type { Habit, HabitExcuse, HabitHistory } from '../api/types'
 import { Sheet, SheetArrow } from '../components/Sheet'
 import sheet from '../components/Sheet.module.css'
+import { unarchiveMessages } from '../habits/archive'
 import { HabitYear } from '../habits/HabitYear'
+import { streakOf } from '../habits/streak'
 import { firstYear, summarizeYear } from '../habits/yearSummary'
 import { addYears, parseYear, yearOf } from '../lib/calendar'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useToday } from '../lib/useToday'
+import { useToast } from '../toast/context'
 import styles from './YearPage.module.css'
 
 /** Visão do ano (`/ano?ano=2025`): o resumo de cada hábito, um embaixo do outro. */
 export function YearPage() {
   const today = useToday()
+  const toast = useToast()
   const [params, setParams] = useSearchParams()
   const [habits, setHabits] = useState<HabitHistory[] | 'loading' | 'error'>('loading')
+  const [excuses, setExcuses] = useState<HabitExcuse[]>([])
   const [attempt, setAttempt] = useState(0)
 
   // Ano inválido ou que ainda não chegou na URL: mostra o atual.
@@ -26,9 +31,11 @@ export function YearPage() {
 
   useEffect(() => {
     let cancelled = false
-    habitsApi.history().then(
-      (history) => {
-        if (!cancelled) setHabits(history)
+    Promise.all([habitsApi.history(), habitsApi.excuses()]).then(
+      ([history, saved]) => {
+        if (cancelled) return
+        setHabits(history)
+        setExcuses(saved)
       },
       () => {
         if (!cancelled) setHabits('error')
@@ -44,11 +51,22 @@ export function YearPage() {
     setAttempt((value) => value + 1)
   }
 
+  async function unarchive(habit: Habit) {
+    await toast.action(habitsApi.unarchive(habit.id), unarchiveMessages(habit))
+    setHabits((current) =>
+      Array.isArray(current)
+        ? current.map((item) => (item.id === habit.id ? { ...item, archivedAt: null } : item))
+        : current,
+    )
+  }
+
   const goTo = (next: string) => setParams(next === currentYear ? {} : { ano: next })
 
   const loaded = Array.isArray(habits) ? habits : []
-  const summaries = loaded.flatMap((habit) => {
-    const summary = summarizeYear(habit, year, today)
+  // Os arquivados ficam no fim, e continuam em todos os anos: é aqui que se reativa.
+  const ordered = [...loaded.filter((habit) => !habit.archivedAt), ...loaded.filter((habit) => habit.archivedAt)]
+  const summaries = ordered.flatMap((habit) => {
+    const summary = summarizeYear(habit, excuses, year, today)
     return summary ? [{ habit, summary }] : []
   })
 
@@ -114,7 +132,14 @@ export function YearPage() {
         )}
 
         {summaries.map(({ habit, summary }) => (
-          <HabitYear key={habit.id} habit={habit} year={year} summary={summary} />
+          <HabitYear
+            key={habit.id}
+            habit={habit}
+            year={year}
+            summary={summary}
+            streak={streakOf(habit, habit.days, excuses, today)}
+            onUnarchive={unarchive}
+          />
         ))}
       </Sheet>
     </main>

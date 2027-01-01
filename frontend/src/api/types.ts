@@ -58,15 +58,25 @@ export interface HabitInput {
   icon: HabitIcon | null
 }
 
-export interface Habit extends HabitInput {
-  id: string
+/** Uma meta que já valeu, até o sábado `to` (`AAAA-MM-DD`). */
+export interface PastGoal {
+  to: string
+  weeklyGoal: number
 }
 
-/** O hábito com a data de criação e os dias feitos em cada mês, de todos os anos. */
+export interface Habit extends HabitInput {
+  id: string
+  /** As metas de antes, da mais antiga à mais nova. `weeklyGoal` é a desta semana em diante. */
+  pastGoals: PastGoal[]
+  /** Quando a pessoa parou de acompanhar o hábito; `null` se ele está ativo. */
+  archivedAt: string | null
+}
+
+/** O hábito com a data de criação e os dias feitos, de todos os anos. */
 export interface HabitHistory extends Habit {
   createdAt: string
-  /** Só os meses (`AAAA-MM`) com alguma marca. */
-  months: { month: string; count: number }[]
+  /** Os dias feitos (`AAAA-MM-DD`), do mais antigo ao mais novo. */
+  days: string[]
 }
 
 /** Por que o hábito não pôde ser feito, do primeiro ao último dia, com as pontas. */
@@ -97,10 +107,4 @@ export interface HabitExcuse extends ExcuseInput {
   habitId: string
   /** No máximo uma por dia. */
   swaps: HabitSwap[]
-}
-
-/** Um dia (`AAAA-MM-DD`) em que o hábito foi feito. */
-export interface HabitCheck {
-  habitId: string
-  date: string
 }

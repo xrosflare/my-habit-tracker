@@ -96,6 +96,7 @@ export function CalendarPage() {
         {habits ? (
           <WeekPanel
             habits={habits}
+            hasArchived={calendar.archived.length > 0}
             today={today}
             calendar={calendar}
             onNew={openNew}
@@ -122,9 +123,12 @@ export function CalendarPage() {
       {dialog?.kind === 'habit' && (
         <HabitDialog
           habit={dialog.habit}
-          progress={dialog.habit && calendar.monthProgress(dialog.habit.id)}
+          progress={dialog.habit && calendar.monthProgress(dialog.habit)}
+          archived={calendar.archived}
           suggestedColor={suggestedColor}
           onSave={calendar.save}
+          onArchive={calendar.archive}
+          onUnarchive={calendar.unarchive}
           onRemove={calendar.remove}
           onClose={closeDialog}
         />

@@ -6,8 +6,10 @@
   list-style: none;
 }
 
+/* `start`: os meses têm a mesma altura, e um sem sinais esticaria as linhas e desceria o nome. */
 .month {
   display: grid;
+  align-content: start;
   text-align: center;
 }
 
@@ -43,6 +45,32 @@
   line-height: 1.25;
 }
 
+/* Uma linha por sinal: a da pausa fica na mesma altura em todos os meses. */
+.signs {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0.125rem;
+  padding-top: 0.25rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+}
+
+.sign svg {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: var(--tint);
+}
+
 /* Mês que não chegou ou de antes do hábito: só o nome, apagado. */
 .month[data-empty='true'] .label {
   color: color-mix(in srgb, var(--muted) 60%, transparent);
@@ -53,8 +81,15 @@
     height: 7.5rem;
   }
 
-  .label {
+  .label,
+  .signs {
     font-size: 0.75rem;
+  }
+
+  /* O sinal em cima do número: lado a lado, dois dígitos encostariam no mês vizinho. */
+  .sign {
+    flex-direction: column;
+    gap: 0;
   }
 }
 

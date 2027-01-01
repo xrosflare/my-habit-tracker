@@ -8,7 +8,8 @@ e carimba no calendário os dias em que fez. O painel "Esta semana" mostra quant
 falta para cada meta e quantas vezes cada hábito já foi feito no mês, e a "Visão do
 ano", quantas vezes ele foi feito mês a mês. Quando não deu para fazer, e não foi por
 culpa da pessoa, ela justifica os dias, diz o que fez no lugar, se fez algo, e não perde
-a meta.
+a meta. As semanas seguidas na meta formam uma sequência, e um hábito que ficou para trás
+pode ser arquivado sem perder a história.
 
 | Pasta       | O que é                                                          |
 | ----------- | ---------------------------------------------------------------- |
@@ -189,10 +190,21 @@ O contrato completo está no `INTEGRACAO.md` da Central.
   nome ao dia ("Trocado por academia"), tem o próprio sinal no calendário (duas setas) e
   um contador ao lado do de dias justificados.
 - Quem não respondeu na hora acha "Trocou por algo?" no painel e na lista do dia.
+- O painel mostra a **sequência**: quantas semanas seguidas a meta foi batida e, se já foi
+  maior, o recorde. Semana mantida por justificativa não quebra a sequência nem soma. A
+  semana de hoje entra quando a meta é batida; antes disso, não quebra nada.
 - A "Visão do ano" mostra, por hábito, a data de criação, as vezes em cada mês,
   no ano e no total. Marcar um dia de antes da criação também conta. As barras
   têm a mesma escala (31 dias) em todos os hábitos.
-- Mudar a meta vale para todas as semanas, inclusive as passadas.
+  Embaixo de cada mês ficam os dias justificados e as trocas, com os sinais do calendário.
+- Mudar a meta vale **desta semana em diante**: as que já passaram ficam com a meta que
+  tinham, na lista do dia, na sequência e na conta do mês. Num hábito criado nesta semana, é
+  uma correção, e vale para todos os dias.
+- Parou com um hábito? **Arquivar**, na janela de editar, tira-o do painel, do calendário
+  (também dos meses passados) e das opções de troca, sem apagar nada. Ele continua na "Visão
+  do ano", no fim da página, com o botão de reativar. Criar outro com o mesmo nome também
+  oferece reativá-lo. As semanas em que ficou arquivado contam como paradas: para uma pausa
+  curta, justifique.
 - Excluir um hábito apaga também os dias marcados, as justificativas e as trocas dele. Se
   ele foi a troca de outro, o nome dele continua lá.
 
@@ -228,12 +240,13 @@ outra responde 404. Com a Central fora do ar, a conferência da sessão responde
 | GET    | `/auth/me`                 | sessão  | Usuário da sessão (`dev: true` se for fictício)      |
 | GET    | `/auth/dev/users`          | público | Usuários fictícios. Só existe em DEV                 |
 | POST   | `/auth/dev/login`          | público | Entra como um deles (`userId`). Só existe em DEV     |
-| GET    | `/habits`                  | sessão  | Hábitos do usuário                                   |
+| GET    | `/habits`                  | sessão  | Hábitos do usuário, com as metas de antes (`pastGoals`) e os arquivados (`archivedAt`) |
 | POST   | `/habits`                  | sessão  | Cria (`name`, `weeklyGoal` de 1 a 7, `color` e, opcional, `icon`) |
-| PATCH  | `/habits/:id`              | sessão  | Altera qualquer um dos campos (`icon: null` tira a imagem) |
+| PATCH  | `/habits/:id`              | sessão  | Altera qualquer um dos campos (`icon: null` tira a imagem). Uma meta nova vale da semana de `today`, o dia da pessoa, em diante |
 | DELETE | `/habits/:id`              | sessão  | Exclui o hábito, as marcas e as justificativas       |
-| GET    | `/habits/history`          | sessão  | Data de criação e dias feitos por mês de cada hábito |
-| GET    | `/habits/checks?from&to`   | sessão  | Dias marcados no intervalo (`AAAA-MM-DD`, até 62 dias) |
+| PUT    | `/habits/:id/archive`      | sessão  | Arquiva (repetir mantém a data da primeira vez)      |
+| DELETE | `/habits/:id/archive`      | sessão  | Reativa                                              |
+| GET    | `/habits/history`          | sessão  | Data de criação e todos os dias feitos (`AAAA-MM-DD`) de cada hábito |
 | PUT    | `/habits/:id/checks/:date` | sessão  | Marca o dia (repetir não duplica)                    |
 | DELETE | `/habits/:id/checks/:date` | sessão  | Desmarca o dia                                       |
 | GET    | `/habits/excuses`          | sessão  | Justificativas de todos os hábitos, com as trocas    |

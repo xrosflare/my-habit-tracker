@@ -39,10 +39,6 @@ Nada pendente.
   e fica pequeno. Nada quebra, mas dá para crescer a letra e a folha a partir de
   2560 px. Em `AppShell`, `CalendarPage` e `YearPage`. *Origem:* imagem do hábito
   (2026-12-26).
-- [ ] **Histórico da meta** (backend). Mudar a meta de um hábito muda também a
-  leitura das semanas passadas: "3 de 3" vira "3 de 5". Só importa quando houver
-  relatório de semanas anteriores. Em `habits.weekly_goal`. *Origem:* criação do
-  projeto (2026-12-26).
 - [ ] **`VITE_API_URL` sem uso** (frontend). Com o login pela Central, a API
   precisa estar no endereço do site (`APP_URL`), então a variável só serve vazia.
   Tirar do `client.ts`, do `Dockerfile`, do `docker-compose.yml` e dos
@@ -61,9 +57,11 @@ Nada pendente.
   mensagem ao lado dele por 8 s, ou até ser fechado. Vale mostrar o aviso embaixo
   quando houver uma janela aberta. Em `Toaster.module.css`. *Origem:* limite do nome
   (2026-12-26).
-- [ ] **Justificativas na visão do ano** (frontend, backend). O ano mostra só as vezes
-  feitas: um mês com treino suspenso parece um mês fraco. Mostrar os dias justificados
-  e as trocas ao lado, em `YearPage`. *Origem:* justificativas (2026-12-30).
+- [ ] **Aviso em cima do "Voltar ao mês"** (frontend). Na visão do ano, o aviso de hábito
+  reativado cobre o botão por alguns segundos, ou enquanto o mouse estiver sobre ele, e
+  recebe o clique no lugar. Ele fica logo abaixo do cabeçalho, como nos outros apps, onde
+  aqui está a faixa do ano. Em `Toaster.module.css` ou `YearPage.tsx`. *Origem:* arquivar
+  hábito (2026-12-31).
 - [ ] **Campo de data no Safari de verdade** (frontend). O WebKit do Playwright no
   Windows mostra `2026-12-30` numa caixa de texto, sem o calendário que o Safari abre.
   Conferir num iPhone a escolha dos dias, em `ExcuseDialog.tsx`. *Origem:*

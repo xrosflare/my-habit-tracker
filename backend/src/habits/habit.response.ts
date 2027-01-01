@@ -1,19 +1,24 @@
-import type { HabitCheck } from './habit-check.entity.js';
 import type { HabitExcuse } from './habit-excuse.entity.js';
 import type { HabitSwap } from './habit-swap.entity.js';
 import type { Habit, HabitColor, HabitIcon } from './habit.entity.js';
 
+export interface PastGoalResponse {
+  /** O sábado até quando valeu (`AAAA-MM-DD`). */
+  to: string;
+  weeklyGoal: number;
+}
+
 export interface HabitResponse {
   id: string;
   name: string;
+  /** A meta desta semana em diante. */
   weeklyGoal: number;
+  /** As metas de antes, da mais antiga à mais nova. */
+  pastGoals: PastGoalResponse[];
   color: HabitColor;
   icon: HabitIcon | null;
-}
-
-export interface HabitCheckResponse {
-  habitId: string;
-  date: string;
+  /** Quando foi arquivado; `null` se está ativo. */
+  archivedAt: string | null;
 }
 
 export interface HabitSwapResponse {
@@ -34,31 +39,26 @@ export interface HabitExcuseResponse {
   swaps: HabitSwapResponse[];
 }
 
-export interface MonthCount {
-  /** `AAAA-MM` */
-  month: string;
-  /** Dias em que o hábito foi feito no mês. */
-  count: number;
-}
-
 export interface HabitHistoryResponse extends HabitResponse {
   createdAt: string;
-  /** Só os meses com alguma marca, do mais antigo ao mais novo. */
-  months: MonthCount[];
+  /** Todos os dias feitos (`AAAA-MM-DD`), do mais antigo ao mais novo. */
+  days: string[];
 }
 
+/** O hábito precisa vir com `pastGoals`. */
 export function toHabitResponse(habit: Habit): HabitResponse {
   return {
     id: habit.id,
     name: habit.name,
     weeklyGoal: habit.weeklyGoal,
+    pastGoals: habit.pastGoals.map(({ to, weeklyGoal }) => ({
+      to,
+      weeklyGoal,
+    })),
     color: habit.color,
     icon: habit.icon,
+    archivedAt: habit.archivedAt?.toISOString() ?? null,
   };
-}
-
-export function toHabitCheckResponse(check: HabitCheck): HabitCheckResponse {
-  return { habitId: check.habitId, date: check.date };
 }
 
 export function toHabitExcuseResponse(

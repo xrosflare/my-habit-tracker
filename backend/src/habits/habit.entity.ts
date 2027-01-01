@@ -6,10 +6,12 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../users/user.entity.js';
+import { HabitPastGoal } from './habit-past-goal.entity.js';
 
 /**
  * Cores que um hábito pode ter: o banco guarda o nome, e o frontend decide o
@@ -83,9 +85,16 @@ export class Habit {
   @Column({ type: 'varchar', length: 60 })
   name: string;
 
-  /** Em quantos dias da semana a pessoa pretende fazer (1 a 7), em qualquer dia. */
+  /**
+   * Em quantos dias da semana a pessoa pretende fazer (1 a 7), em qualquer dia. É a
+   * meta desta semana em diante: as de antes ficam em `pastGoals`.
+   */
   @Column({ name: 'weekly_goal', type: 'smallint' })
   weeklyGoal: number;
+
+  /** As metas que já valeram. Só vêm quando a consulta pede. */
+  @OneToMany(() => HabitPastGoal, (goal) => goal.habit)
+  pastGoals: HabitPastGoal[];
 
   @Column({ type: 'varchar', length: 16 })
   color: HabitColor;
@@ -93,6 +102,13 @@ export class Habit {
   /** Sem imagem, o carimbo mostra a inicial do nome. */
   @Column({ type: 'varchar', length: 16, nullable: true })
   icon: HabitIcon | null;
+
+  /**
+   * Quando a pessoa parou de acompanhar o hábito; `null` enquanto ele está ativo.
+   * As marcas e as justificativas continuam: só as telas do dia a dia o escondem.
+   */
+  @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
+  archivedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

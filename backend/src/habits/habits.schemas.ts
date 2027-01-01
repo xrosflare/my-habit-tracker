@@ -22,9 +22,6 @@ export const createHabitSchema = z.object({
 });
 export type CreateHabitDto = z.infer<typeof createHabitSchema>;
 
-export const updateHabitSchema = createHabitSchema.partial();
-export type UpdateHabitDto = z.infer<typeof updateHabitSchema>;
-
 export const DAY_MS = 86_400_000;
 
 /** `abort`: com a data errada, as regras que comparam as duas datas nem rodam. */
@@ -43,21 +40,16 @@ export const checkDateParam = calendarDate.refine(
   'Não dá para marcar um dia que ainda não chegou',
 );
 
-/** Maior intervalo por consulta: um mês e as semanas nas pontas, com folga. */
-export const MAX_RANGE_DAYS = 62;
+/**
+ * O hoje da pessoa, que decide em que semana uma meta nova começa. O servidor não
+ * sabe o fuso dela: confere só se é hoje em algum lugar do mundo.
+ */
+const todayField = calendarDate.refine((date) => {
+  const age = Date.now() - Date.parse(date);
+  return age >= -DAY_MS && age < 2 * DAY_MS;
+}, 'A data deste aparelho não confere com a do servidor. Acerte o relógio e tente de novo');
 
-export const checksQuerySchema = z
-  .object({ from: calendarDate, to: calendarDate })
-  .refine(({ from, to }) => from <= to, {
-    path: ['to'],
-    error: 'A data final deve ser igual ou posterior à inicial',
-  })
-  .refine(
-    ({ from, to }) =>
-      Date.parse(to) - Date.parse(from) < MAX_RANGE_DAYS * DAY_MS,
-    {
-      path: ['to'],
-      error: `Consulte no máximo ${MAX_RANGE_DAYS} dias por vez`,
-    },
-  );
-export type ChecksQuery = z.infer<typeof checksQuerySchema>;
+export const updateHabitSchema = createHabitSchema
+  .partial()
+  .extend({ today: todayField.optional() });
+export type UpdateHabitDto = z.infer<typeof updateHabitSchema>;

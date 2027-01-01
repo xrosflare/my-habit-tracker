@@ -1,4 +1,4 @@
-import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, SwapChoice, User } from './types'
+import type { ExcuseInput, Habit, HabitExcuse, HabitHistory, HabitInput, SwapChoice, User } from './types'
 
 const BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
 
@@ -116,13 +116,15 @@ const excusePath = (id: string, excuseId: string) => `${habitPath(id)}/excuses/$
 export const habitsApi = {
   list: () => request<Habit[]>('/habits'),
   create: (data: HabitInput) => request<Habit>('/habits', { method: 'POST', json: data }),
-  update: (id: string, data: HabitInput) => request<Habit>(habitPath(id), { method: 'PATCH', json: data }),
+  /** `today` é o dia da pessoa: uma meta nova vale da semana dele em diante. */
+  update: (id: string, data: HabitInput, today: string) =>
+    request<Habit>(habitPath(id), { method: 'PATCH', json: { ...data, today } }),
   remove: (id: string) => request<void>(habitPath(id), { method: 'DELETE' }),
-  /** Criação e dias feitos por mês de cada hábito, para a visão do ano. */
+  /** Tira o hábito do dia a dia, sem perder os dias marcados. */
+  archive: (id: string) => request<void>(`${habitPath(id)}/archive`, { method: 'PUT' }),
+  unarchive: (id: string) => request<void>(`${habitPath(id)}/archive`, { method: 'DELETE' }),
+  /** Criação e todos os dias feitos de cada hábito. */
   history: () => request<HabitHistory[]>('/habits/history'),
-  /** Dias marcados no intervalo (com as pontas), de todos os hábitos. */
-  checks: (from: string, to: string) =>
-    request<HabitCheck[]>(`/habits/checks?${new URLSearchParams({ from, to }).toString()}`),
   check: (id: string, date: string) => request<void>(checkPath(id, date), { method: 'PUT' }),
   uncheck: (id: string, date: string) => request<void>(checkPath(id, date), { method: 'DELETE' }),
   /** Todas as justificativas, de todos os hábitos, da mais antiga à mais nova. */

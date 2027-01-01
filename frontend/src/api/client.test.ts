@@ -36,6 +36,28 @@ describe('cliente da API', () => {
     ])
   })
 
+  it('ao editar, manda junto o dia da pessoa', async () => {
+    const fetchMock = stubFetch(() => json(200, { id: 'h1', ...input }))
+
+    await habitsApi.update('h1', input, '2026-12-26')
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(`${init?.method} ${String(url)}`).toBe('PATCH /api/habits/h1')
+    expect(init?.body).toBe(JSON.stringify({ ...input, today: '2026-12-26' }))
+  })
+
+  it('monta as rotas de arquivar e reativar', async () => {
+    const fetchMock = stubFetch(() => new Response(null, { status: 204 }))
+
+    await habitsApi.archive('h1')
+    await habitsApi.unarchive('h1')
+
+    expect(fetchMock.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
+      'PUT /api/habits/h1/archive',
+      'DELETE /api/habits/h1/archive',
+    ])
+  })
+
   it('monta as rotas das justificativas, com o corpo em JSON', async () => {
     const excuse = { reason: 'Faltou luz', from: '2026-12-30', to: '2026-12-31' }
     const fetchMock = stubFetch(() => json(200, { id: 'e1', habitId: 'h1', ...excuse }))
@@ -59,14 +81,6 @@ describe('cliente da API', () => {
       ['PUT /api/habits/h1/excuses/e1/swaps', JSON.stringify({ dates: ['2026-12-30'] })],
       ['DELETE /api/habits/h1/excuses/e1', undefined],
     ])
-  })
-
-  it('consulta as marcas de um intervalo', async () => {
-    const fetchMock = stubFetch(() => json(200, []))
-
-    await habitsApi.checks('2026-12-01', '2026-12-31')
-
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/habits/checks?from=2026-12-01&to=2026-12-31')
   })
 
   it('busca a história dos hábitos', async () => {

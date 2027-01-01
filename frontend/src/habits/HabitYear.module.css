@@ -33,8 +33,30 @@
   color: var(--muted);
 }
 
+.created + .created {
+  margin-top: 0;
+}
+
 .counts {
   font-weight: 700;
+}
+
+.excused {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.875rem;
+  color: var(--muted);
+}
+
+.excused svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  fill: var(--tint);
+  vertical-align: -0.0625rem;
+}
+
+.unarchive {
+  margin-top: 0.75rem;
 }
 
 @media (max-width: 56rem) {
