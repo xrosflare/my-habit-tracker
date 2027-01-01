@@ -1,8 +1,9 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { QueryFailedError, type Repository } from 'typeorm';
+import { IsNull, QueryFailedError, type Repository } from 'typeorm';
 import type { HabitCheck } from './habit-check.entity.js';
 import type { Habit } from './habit.entity.js';
 import {
+  HABIT_NAME_ARCHIVED,
   HABIT_NAME_TAKEN,
   HABIT_NOT_FOUND,
   HabitsService,
@@ -18,6 +19,7 @@ const habit = {
   weeklyGoal: 3,
   color: 'blue',
   icon: 'dumbbell',
+  archivedAt: null,
   createdAt: new Date('2026-03-03T12:00:00Z'),
   updatedAt: new Date(),
 } as Habit;
@@ -64,6 +66,7 @@ describe('HabitsService', () => {
         weeklyGoal: 3,
         color: 'blue',
         icon: 'dumbbell',
+        archivedAt: null,
       },
     ]);
     expect(habits.find).toHaveBeenCalledWith(
@@ -97,6 +100,7 @@ describe('HabitsService', () => {
         weeklyGoal: 3,
         color: 'blue',
         icon: 'dumbbell',
+        archivedAt: null,
         createdAt: '2026-03-03T12:00:00.000Z',
         months: [
           { month: '2026-03', count: 4 },
@@ -156,6 +160,54 @@ describe('HabitsService', () => {
     ).rejects.toEqual(conflict);
   });
 
+  it('se quem usa o nome está arquivado, o 409 diz isso', async () => {
+    const { service, habits } = setup();
+    habits.save.mockRejectedValue(pgError('23505'));
+    habits.findOneBy.mockResolvedValue(
+      Object.assign({}, habit, { archivedAt: new Date() }),
+    );
+
+    await expect(
+      service.create(USER, { name: 'Academia', weeklyGoal: 1, color: 'blue' }),
+    ).rejects.toEqual(new ConflictException(HABIT_NAME_ARCHIVED));
+    expect(habits.findOneBy).toHaveBeenCalledWith({
+      userId: USER,
+      name: 'Academia',
+    });
+  });
+
+  it('a lista traz os arquivados, com a data', async () => {
+    const { service, habits } = setup();
+    const archivedAt = new Date('2026-12-31T12:00:00Z');
+    habits.find.mockResolvedValue([Object.assign({}, habit, { archivedAt })]);
+
+    await expect(service.findAll(USER)).resolves.toMatchObject([
+      { id: HABIT, archivedAt: '2026-12-31T12:00:00.000Z' },
+    ]);
+  });
+
+  it('arquiva só o que está ativo, e reativa, filtrando pelo dono', async () => {
+    const { service, habits } = setup();
+
+    await service.archive(USER, HABIT);
+    await service.unarchive(USER, HABIT);
+
+    const own = { id: HABIT, userId: USER };
+    expect(habits.update.mock.calls).toEqual([
+      // Repetir não troca a data da primeira vez.
+      [{ ...own, archivedAt: IsNull() }, { archivedAt: expect.any(Date) }],
+      [own, { archivedAt: null }],
+    ]);
+  });
+
+  it('arquivar de novo não falha', async () => {
+    const { service, habits } = setup();
+    habits.update.mockResolvedValue({ affected: 0 });
+
+    await expect(service.archive(USER, HABIT)).resolves.toBeUndefined();
+    expect(habits.existsBy).toHaveBeenCalledWith({ id: HABIT, userId: USER });
+  });
+
   it('edita e exclui filtrando pelo dono', async () => {
     const { service, habits } = setup();
 
@@ -178,6 +230,8 @@ describe('HabitsService', () => {
       service.update('outro', HABIT, { weeklyGoal: 4 }),
     ).rejects.toEqual(notFound);
     await expect(service.remove('outro', HABIT)).rejects.toEqual(notFound);
+    await expect(service.archive('outro', HABIT)).rejects.toEqual(notFound);
+    await expect(service.unarchive('outro', HABIT)).rejects.toEqual(notFound);
     await expect(service.check('outro', HABIT, '2026-12-26')).rejects.toEqual(
       notFound,
     );

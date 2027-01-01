@@ -9,6 +9,8 @@ export interface HabitResponse {
   weeklyGoal: number;
   color: HabitColor;
   icon: HabitIcon | null;
+  /** Quando foi arquivado; `null` se está ativo. */
+  archivedAt: string | null;
 }
 
 export interface HabitCheckResponse {
@@ -54,6 +56,7 @@ export function toHabitResponse(habit: Habit): HabitResponse {
     weeklyGoal: habit.weeklyGoal,
     color: habit.color,
     icon: habit.icon,
+    archivedAt: habit.archivedAt?.toISOString() ?? null,
   };
 }
 

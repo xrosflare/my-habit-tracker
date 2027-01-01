@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, IsNull, Repository } from 'typeorm';
 import {
   isPgError,
   PG_FOREIGN_KEY_VIOLATION,
@@ -28,6 +28,8 @@ import type {
 
 export const HABIT_NOT_FOUND = 'Hábito não encontrado';
 export const HABIT_NAME_TAKEN = 'Você já tem um hábito com esse nome';
+export const HABIT_NAME_ARCHIVED =
+  'Você já tem um hábito arquivado com esse nome. Reative-o na Visão do ano ou use outro nome.';
 
 /**
  * Hábitos e marcas de um usuário. Todo método recebe o dono e filtra por ele:
@@ -62,7 +64,7 @@ export class HabitsService {
       );
       return toHabitResponse(habit);
     } catch (error) {
-      throw this.mapWriteError(error);
+      throw await this.mapWriteError(error, userId, dto.name);
     }
   }
 
@@ -76,7 +78,7 @@ export class HabitsService {
       try {
         ({ affected } = await this.habits.update({ id, userId }, dto));
       } catch (error) {
-        throw this.mapWriteError(error);
+        throw await this.mapWriteError(error, userId, dto.name);
       }
       if (!affected) throw new NotFoundException(HABIT_NOT_FOUND);
     }
@@ -88,6 +90,24 @@ export class HabitsService {
   /** Exclui o hábito e, em cascata no banco, todas as marcas dele. */
   async remove(userId: string, id: string): Promise<void> {
     const { affected } = await this.habits.delete({ id, userId });
+    if (!affected) throw new NotFoundException(HABIT_NOT_FOUND);
+  }
+
+  /** Arquiva o hábito. Repetir não muda nada: vale a data da primeira vez. */
+  async archive(userId: string, id: string): Promise<void> {
+    const { affected } = await this.habits.update(
+      { id, userId, archivedAt: IsNull() },
+      { archivedAt: new Date() },
+    );
+    if (!affected) await this.assertOwner(userId, id);
+  }
+
+  /** Volta a acompanhar o hábito, com tudo o que ele já tinha. */
+  async unarchive(userId: string, id: string): Promise<void> {
+    const { affected } = await this.habits.update(
+      { id, userId },
+      { archivedAt: null },
+    );
     if (!affected) throw new NotFoundException(HABIT_NOT_FOUND);
   }
 
@@ -163,10 +183,16 @@ export class HabitsService {
     }
   }
 
-  private mapWriteError(error: unknown): unknown {
-    if (isPgError(error, PG_UNIQUE_VIOLATION)) {
-      return new ConflictException(HABIT_NAME_TAKEN);
-    }
-    return error;
+  /** Um nome repetido vira 409, e diz se quem o usa está arquivado, fora da vista. */
+  private async mapWriteError(
+    error: unknown,
+    userId: string,
+    name: string | undefined,
+  ): Promise<unknown> {
+    if (!isPgError(error, PG_UNIQUE_VIOLATION)) return error;
+    const other = await this.habits.findOneBy({ userId, name });
+    return new ConflictException(
+      other?.archivedAt ? HABIT_NAME_ARCHIVED : HABIT_NAME_TAKEN,
+    );
   }
 }

@@ -36,6 +36,7 @@ import { HabitsService } from './habits.service.js';
 export class HabitsController {
   constructor(private readonly habits: HabitsService) {}
 
+  /** Os ativos e os arquivados (`archivedAt`): quem separa é a tela. */
   @Get()
   findAll(@CurrentUser() user: User): Promise<HabitResponse[]> {
     return this.habits.findAll(user.id);
@@ -80,6 +81,25 @@ export class HabitsController {
     @Param('id', { schema: idParam }) id: string,
   ): Promise<void> {
     return this.habits.remove(user.id, id);
+  }
+
+  /** Arquiva: sai das telas do dia a dia, sem perder nada. */
+  @Put(':id/archive')
+  @HttpCode(204)
+  archive(
+    @CurrentUser() user: User,
+    @Param('id', { schema: idParam }) id: string,
+  ): Promise<void> {
+    return this.habits.archive(user.id, id);
+  }
+
+  @Delete(':id/archive')
+  @HttpCode(204)
+  unarchive(
+    @CurrentUser() user: User,
+    @Param('id', { schema: idParam }) id: string,
+  ): Promise<void> {
+    return this.habits.unarchive(user.id, id);
   }
 
   @Put(':id/checks/:date')

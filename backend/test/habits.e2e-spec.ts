@@ -81,6 +81,7 @@ describe('Hábitos (e2e)', () => {
       weeklyGoal: 3,
       color: 'blue',
       icon: 'dumbbell',
+      archivedAt: null,
     });
 
     const edited = await as(ana, 'patch', `/${habit.id}`)
@@ -118,6 +119,46 @@ describe('Hábitos (e2e)', () => {
     expect((repeated.body as { message: string }).message).toBe(
       'Você já tem um hábito com esse nome',
     );
+  });
+
+  it('arquiva e reativa sem perder as marcas; repetir não muda nada', async () => {
+    const { id, name } = await createHabit(ana, 'e2e arquivo');
+    await as(ana, 'put', `/${id}/checks/2026-01-10`).expect(204);
+    const find = async () => {
+      const list = await as(ana, 'get', '').expect(200);
+      return (list.body as HabitResponse[]).find((item) => item.id === id);
+    };
+
+    await as(ana, 'put', `/${id}/archive`).expect(204);
+    const archived = await find();
+    expect(Date.parse(archived!.archivedAt!)).not.toBeNaN();
+    await as(ana, 'put', `/${id}/archive`).expect(204);
+    expect(await find()).toEqual(archived);
+
+    // O nome continua sendo dele, e a mensagem diz onde ele está.
+    const repeated = await as(ana, 'post', '')
+      .send({ name, weeklyGoal: 1, color: 'teal' })
+      .expect(409);
+    expect((repeated.body as { message: string }).message).toContain(
+      'hábito arquivado com esse nome',
+    );
+
+    await as(ana, 'delete', `/${id}/archive`).expect(204);
+    await as(ana, 'delete', `/${id}/archive`).expect(204);
+    expect(await find()).toMatchObject({ archivedAt: null });
+    expect(await checksOf(ana, id)).toEqual(['2026-01-10']);
+  });
+
+  it('arquivar e reativar pedem sessão, um id válido e o dono', async () => {
+    const { id } = await createHabit(ana, 'e2e arquivo alheio');
+
+    for (const method of ['put', 'delete'] as const) {
+      await request(app.getHttpServer())
+        [method](`/api/habits/${id}/archive`)
+        .expect(401);
+      await as(ana, method, '/nao-e-um-id/archive').expect(400);
+      await as(bruno, method, `/${id}/archive`).expect(404);
+    }
   });
 
   it('marca e desmarca o dia; repetir não duplica nem falha', async () => {

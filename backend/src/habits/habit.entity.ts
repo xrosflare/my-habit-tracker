@@ -94,6 +94,13 @@ export class Habit {
   @Column({ type: 'varchar', length: 16, nullable: true })
   icon: HabitIcon | null;
 
+  /**
+   * Quando a pessoa parou de acompanhar o hábito; `null` enquanto ele está ativo.
+   * As marcas e as justificativas continuam: só as telas do dia a dia o escondem.
+   */
+  @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
+  archivedAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
