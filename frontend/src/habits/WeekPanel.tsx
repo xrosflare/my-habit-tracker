@@ -4,7 +4,7 @@ import { ExcuseButton } from './ExcuseButton'
 import { GoalBar } from './GoalBar'
 import line from './HabitLine.module.css'
 import { StampButton } from './StampButton'
-import { weeksInRow } from './streak'
+import { recordAfter, weeksInRow } from './streak'
 import { SwapButton } from './SwapButton'
 import type { HabitCalendar } from './useHabitCalendar'
 import styles from './WeekPanel.module.css'
@@ -78,7 +78,7 @@ export function WeekPanel({
                     </Tally>
                     {current > 0 && (
                       <Tally count={current}>
-                        {(count) => `${weeksInRow(count)}${best > count ? `, recorde: ${best}` : ''}`}
+                        {(count) => `${weeksInRow(count)}${recordAfter({ current: count, best })}`}
                       </Tally>
                     )}
                     {excused > 0 && (

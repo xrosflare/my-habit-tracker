@@ -91,7 +91,8 @@ describe('describeStreak', () => {
     [0, 0, null],
     [1, 1, '1 semana na meta'],
     [6, 6, '6 semanas seguidas na meta'],
-    [6, 9, '6 semanas seguidas na meta, recorde: 9'],
+    // Com o espaço fixo antes do número.
+    [6, 9, '6 semanas seguidas na meta, recorde:\u00a09'],
     [0, 1, 'Recorde: 1 semana na meta'],
     [0, 9, 'Recorde: 9 semanas seguidas na meta'],
   ])('com %i agora e %i de recorde', (current, best, text) => {

@@ -33,6 +33,10 @@
   color: var(--muted);
 }
 
+.created + .created {
+  margin-top: 0;
+}
+
 .counts {
   font-weight: 700;
 }

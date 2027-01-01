@@ -41,9 +41,13 @@ export function streakOf(habit: Habit, days: string[], excuses: HabitExcuse[], t
 /** "semanas seguidas na meta", para depois do número. */
 export const weeksInRow = (count: number) => (count === 1 ? 'semana na meta' : 'semanas seguidas na meta')
 
+/** ", recorde: 9", se já houve uma maior. O espaço fixo não deixa o número sozinho na outra linha. */
+export const recordAfter = ({ current, best }: Streak) => (best > current ? `, recorde:\u00a0${best}` : '')
+
 /** "6 semanas seguidas na meta, recorde: 9". `null` se a meta nunca foi batida. */
-export function describeStreak({ current, best }: Streak): string | null {
+export function describeStreak(streak: Streak): string | null {
+  const { current, best } = streak
   if (best === 0) return null
   if (current === 0) return `Recorde: ${best} ${weeksInRow(best)}`
-  return `${current} ${weeksInRow(current)}${best > current ? `, recorde: ${best}` : ''}`
+  return `${current} ${weeksInRow(current)}${recordAfter(streak)}`
 }

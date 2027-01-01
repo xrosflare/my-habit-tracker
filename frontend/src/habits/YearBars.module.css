@@ -6,8 +6,10 @@
   list-style: none;
 }
 
+/* `start`: os meses têm a mesma altura, e um sem sinais esticaria as linhas e desceria o nome. */
 .month {
   display: grid;
+  align-content: start;
   text-align: center;
 }
 
