@@ -1,5 +1,6 @@
 import type { HabitExcuse } from '../api/types'
 import { daysIn, formatDay, formatRange, weekOf, type DayRange } from '../lib/calendar'
+import type { GoalOn } from './goals'
 
 type DayTest = (day: string) => boolean
 
@@ -8,7 +9,7 @@ type DayTest = (day: string) => boolean
  * completar a meta dela: sete dias parados num hábito de uma vez por semana cobrem
  * uma vez, não sete. Num mês, a semana da ponta entra só com os dias dele.
  */
-export function coveredTimes(weeklyGoal: number, range: DayRange, isDone: DayTest, isExcused: DayTest): number {
+export function coveredTimes(goalOn: GoalOn, range: DayRange, isDone: DayTest, isExcused: DayTest): number {
   const weeks = new Map<string, { done: number; excused: number }>()
   for (const day of daysIn(range)) {
     const { from } = weekOf(day)
@@ -17,8 +18,8 @@ export function coveredTimes(weeklyGoal: number, range: DayRange, isDone: DayTes
     else if (isExcused(day)) week.excused += 1
     weeks.set(from, week)
   }
-  return [...weeks.values()].reduce(
-    (total, { done, excused }) => total + Math.min(excused, Math.max(0, weeklyGoal - done)),
+  return [...weeks].reduce(
+    (total, [from, { done, excused }]) => total + Math.min(excused, Math.max(0, goalOn(from) - done)),
     0,
   )
 }

@@ -2,9 +2,10 @@ import { useId, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { HABIT_COLORS, HABIT_ICONS, type Habit, type HabitColor, type HabitIcon, type HabitInput } from '../api/types'
 import { Dialog } from '../components/Dialog'
-import { initialOf } from '../lib/text'
+import { initialOf, times } from '../lib/text'
 import { useToast } from '../toast/context'
 import { archivedNamed } from './archive'
+import { lastWeekEnd } from './goals'
 import { HABIT_ICON_ART } from './habitIcons'
 import { MonthCheer } from './MonthCheer'
 import type { MonthProgress } from './monthGoal'
@@ -74,6 +75,9 @@ export function HabitDialog({
 
   /** A dica de um botão ou, com tudo bloqueado, o que está em andamento. */
   const hint = (text: string) => (busy ? `Espere: o hábito está sendo ${BUSY[busy]}` : text)
+  /** A meta com que ficam as semanas que já passaram, se ela é outra. */
+  const oldGoal = progress?.goalWith(weeklyGoal)(lastWeekEnd(progress.today))
+  const goalChanges = habit && weeklyGoal !== habit.weeklyGoal && oldGoal !== undefined && oldGoal !== weeklyGoal
   const namesake = habit ? undefined : archivedNamed(name, archived)
 
   async function handleSubmit(event: FormEvent, close: () => void) {
@@ -204,6 +208,11 @@ export function HabitDialog({
                 ))}
               </div>
               <p className={styles.hint}>{goalText(weeklyGoal)}</p>
+              {goalChanges && (
+                <p className={styles.hint}>
+                  Vale desta semana em diante. As que já passaram continuam com {times(oldGoal)}.
+                </p>
+              )}
             </fieldset>
 
             <fieldset className={styles.field}>

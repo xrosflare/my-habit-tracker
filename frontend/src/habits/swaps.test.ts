@@ -9,6 +9,7 @@ const habit = (name: string, icon: HabitIcon | null = null): Habit => ({
   weeklyGoal: 5,
   color: 'blue',
   archivedAt: null,
+  pastGoals: [],
 })
 const names = (habits: Habit[]) => habits.map(({ name }) => name)
 

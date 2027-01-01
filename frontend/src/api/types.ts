@@ -58,8 +58,16 @@ export interface HabitInput {
   icon: HabitIcon | null
 }
 
+/** Uma meta que já valeu, até o sábado `to` (`AAAA-MM-DD`). */
+export interface PastGoal {
+  to: string
+  weeklyGoal: number
+}
+
 export interface Habit extends HabitInput {
   id: string
+  /** As metas de antes, da mais antiga à mais nova. `weeklyGoal` é a desta semana em diante. */
+  pastGoals: PastGoal[]
   /** Quando a pessoa parou de acompanhar o hábito; `null` se ele está ativo. */
   archivedAt: string | null
 }

@@ -1,15 +1,26 @@
 import { vi } from 'vitest'
 import type { ExcuseInput, Habit, HabitCheck, HabitExcuse, HabitHistory, HabitInput, SwapChoice, User } from '../api/types'
+import { withGoal } from '../habits/goals'
+import { dayOfInstant } from '../lib/calendar'
 import { json } from './api'
 
 export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana', dev: false }
 export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno', dev: false }
 
-export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell', archivedAt: null }
+export const GYM: Habit = {
+  id: 'h-gym',
+  name: 'Academia',
+  weeklyGoal: 3,
+  pastGoals: [],
+  color: 'blue',
+  icon: 'dumbbell',
+  archivedAt: null,
+}
 export const READING: Habit = {
   id: 'h-reading',
   name: 'Leitura',
   weeklyGoal: 5,
+  pastGoals: [],
   color: 'teal',
   icon: null,
   archivedAt: null,
@@ -61,6 +72,7 @@ export function fakeServer({
     excuses: [...excuses],
     answers,
   }
+  const createdOf = ({ id }: Habit) => createdAt[id] ?? '2026-03-03T12:00:00.000Z'
   const noContent = () => new Response(null, { status: 204 })
 
   function respond(method: string, url: URL, body: unknown): Response {
@@ -81,7 +93,7 @@ export function fakeServer({
     if (route === 'GET /api/auth/me') return json(200, state.user)
     if (route === 'GET /api/habits') return json(200, state.habits)
     if (route === 'POST /api/habits') {
-      const habit = { id: `h-${state.habits.length + 1}`, ...(body as HabitInput), archivedAt: null }
+      const habit = { id: `h-${state.habits.length + 1}`, ...(body as HabitInput), pastGoals: [], archivedAt: null }
       state.habits.push(habit)
       return json(201, habit)
     }
@@ -90,7 +102,7 @@ export function fakeServer({
         const months = state.checks.filter((check) => check.habitId === habit.id).map(({ date }) => date.slice(0, 7))
         return {
           ...habit,
-          createdAt: createdAt[habit.id] ?? '2026-03-03T12:00:00.000Z',
+          createdAt: createdOf(habit),
           months: [...new Set(months)]
             .sort()
             .map((month) => ({ month, count: months.filter((item) => item === month).length })),
@@ -141,7 +153,10 @@ export function fakeServer({
       return noContent()
     }
     if (area === 'habits' && method === 'PATCH') {
-      const habit = { ...state.habits.find((item) => item.id === id)!, ...(body as HabitInput) }
+      const { today, ...input } = body as HabitInput & { today: string }
+      const old = state.habits.find((item) => item.id === id)!
+      const { pastGoals } = withGoal(old, input.weeklyGoal, today, dayOfInstant(createdOf(old)))
+      const habit = { ...old, ...input, pastGoals }
       state.habits = state.habits.map((item) => (item.id === id ? habit : item))
       return json(200, habit)
     }

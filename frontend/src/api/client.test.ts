@@ -36,6 +36,16 @@ describe('cliente da API', () => {
     ])
   })
 
+  it('ao editar, manda junto o dia da pessoa', async () => {
+    const fetchMock = stubFetch(() => json(200, { id: 'h1', ...input }))
+
+    await habitsApi.update('h1', input, '2026-12-26')
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(`${init?.method} ${String(url)}`).toBe('PATCH /api/habits/h1')
+    expect(init?.body).toBe(JSON.stringify({ ...input, today: '2026-12-26' }))
+  })
+
   it('monta as rotas de arquivar e reativar', async () => {
     const fetchMock = stubFetch(() => new Response(null, { status: 204 }))
 

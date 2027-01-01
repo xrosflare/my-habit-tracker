@@ -699,8 +699,54 @@ describe('Cadastro de hábito', () => {
 
     await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('1 de 1, meta batida'))
     expect(calls('PATCH')).toEqual([
-      { path: `/api/habits/${GYM.id}`, body: { name: 'Academia', weeklyGoal: 1, color: 'blue', icon: 'dumbbell' } },
+      { path: `/api/habits/${GYM.id}`, body: { name: 'Academia', weeklyGoal: 1, color: 'blue', icon: 'dumbbell', today: TODAY } },
     ])
+  })
+
+  it('a meta nova vale desta semana em diante: as semanas antigas ficam com a delas', async () => {
+    fakeServer({ habits: [GYM], checks: { [GYM.id]: ['2026-12-14', '2026-12-16', '2026-12-18', '2026-12-21'] } })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    expect(screen.queryByText(/desta semana em diante/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: '5' }))
+    expect(
+      screen.getByText('Vale desta semana em diante. As que já passaram continuam com 3 vezes.'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Salvar hábito' }))
+
+    await waitFor(() => expect(habitRow(/Academia/)).toHaveTextContent('1 de 5'))
+    const weekOf = async (day: string) => {
+      await user.click(dayButton(day))
+      const text = within(screen.getByRole('dialog')).getByRole('checkbox', { name: /Academia/ }).textContent
+      await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fechar' })[0])
+      return text
+    }
+    expect(await weekOf('18 de dezembro')).toContain('3 de 3 na semana')
+    expect(await weekOf('21 de dezembro')).toContain('1 de 5 na semana')
+  })
+
+  it('num dia antigo, marcar completa a meta que valia na semana dele', async () => {
+    fakeServer({
+      habits: [{ ...GYM, weeklyGoal: 5, pastGoals: [{ to: '2026-12-19', weeklyGoal: 2 }] }],
+      checks: { [GYM.id]: ['2026-12-14'] },
+    })
+    const user = await openCalendar()
+
+    await user.click(dayButton('16 de dezembro'))
+    await user.click(within(screen.getByRole('dialog')).getByRole('checkbox', { name: /Academia/ }))
+
+    await waitFor(() => expect(toasts()[0]).toHaveTextContent('Meta da semana batida: 2 de 2.'))
+  })
+
+  it('num hábito criado nesta semana, mudar a meta é uma correção, e a janela não fala de semanas antigas', async () => {
+    fakeServer({ habits: [GYM], createdAt: { [GYM.id]: '2026-12-22T12:00:00.000Z' } })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    await user.click(screen.getByRole('radio', { name: '5' }))
+
+    expect(screen.queryByText(/desta semana em diante/)).not.toBeInTheDocument()
   })
 
   it('excluir pede confirmação antes de apagar', async () => {
@@ -931,10 +977,13 @@ describe('Incentivo ao editar um hábito', () => {
   it('acompanha a meta e a imagem escolhidas na janela', async () => {
     const user = await openEdit({ habits: [GYM], checks: { [GYM.id]: december(9) } })
 
+    // Até o dia 19, a meta continua 3 por semana; só os outros 12 dias contam com a nova.
     await user.click(screen.getByRole('radio', { name: '2' }))
-    expect(cheer()).toHaveTextContent('9 de 9 vezes em dezembro 100%')
+    expect(cheer()).toHaveTextContent('9 de 12 vezes em dezembro 75%')
+    await user.click(screen.getByRole('radio', { name: '1' }))
+    expect(cheer()).toHaveTextContent('9 de 10 vezes em dezembro 90%')
     await user.click(screen.getByRole('radio', { name: 'Leitura' }))
-    expect(cheer()).toHaveTextContent('Mês lido de capa a capa.')
+    expect(cheer()).toHaveTextContent('São as últimas páginas.')
   })
 
   it('fala do mês de hoje, mesmo com o calendário em outro mês', async () => {

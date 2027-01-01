@@ -116,7 +116,9 @@ const excusePath = (id: string, excuseId: string) => `${habitPath(id)}/excuses/$
 export const habitsApi = {
   list: () => request<Habit[]>('/habits'),
   create: (data: HabitInput) => request<Habit>('/habits', { method: 'POST', json: data }),
-  update: (id: string, data: HabitInput) => request<Habit>(habitPath(id), { method: 'PATCH', json: data }),
+  /** `today` é o dia da pessoa: uma meta nova vale da semana dele em diante. */
+  update: (id: string, data: HabitInput, today: string) =>
+    request<Habit>(habitPath(id), { method: 'PATCH', json: { ...data, today } }),
   remove: (id: string) => request<void>(habitPath(id), { method: 'DELETE' }),
   /** Tira o hábito do dia a dia, sem perder os dias marcados. */
   archive: (id: string) => request<void>(`${habitPath(id)}/archive`, { method: 'PUT' }),

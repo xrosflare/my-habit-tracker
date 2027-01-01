@@ -123,7 +123,7 @@ export function CalendarPage() {
       {dialog?.kind === 'habit' && (
         <HabitDialog
           habit={dialog.habit}
-          progress={dialog.habit && calendar.monthProgress(dialog.habit.id)}
+          progress={dialog.habit && calendar.monthProgress(dialog.habit)}
           archived={calendar.archived}
           suggestedColor={suggestedColor}
           onSave={calendar.save}

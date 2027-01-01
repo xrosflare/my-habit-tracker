@@ -6,6 +6,7 @@ import { useToast } from '../toast/context'
 import { failure } from '../toast/failure'
 import type { DoneCount } from './doneCount'
 import { coveredTimes, excuseOf, formatPeriod } from './excuses'
+import { goalOn, withGoal, type GoalOn } from './goals'
 import { unarchiveMessages } from './archive'
 import type { MonthProgress } from './monthGoal'
 import { swapName, swapOf } from './swaps'
@@ -46,6 +47,8 @@ interface Loaded {
    * hoje, que vem depois: nenhuma marca feita aqui muda esta conta.
    */
   before: ReadonlyMap<string, number>
+  /** O dia em que cada hábito foi cadastrado. */
+  createdOn: ReadonlyMap<string, string>
   /** O dia em que cada hábito começou. */
   startedOn: ReadonlyMap<string, string>
   /** As de todos os hábitos, da mais antiga à mais nova. */
@@ -80,7 +83,7 @@ export interface HabitCalendar {
   /** Quantas vezes da meta as justificativas cobrem na semana do dia. */
   weekCovered: (habit: Habit, day: string) => number
   /** Como o hábito vai no mês de hoje, seja qual for o mês mostrado. */
-  monthProgress: (habitId: string) => MonthProgress
+  monthProgress: (habit: Habit) => MonthProgress
   /** Marca ou desmarca o dia. O resultado sai num aviso. */
   toggle: (habit: Habit, day: string) => Promise<void>
   /** Cria (sem `id`) ou altera um hábito. Rejeita se a API recusar. */
@@ -136,6 +139,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
           habits,
           checks,
           before: countBefore(month, history),
+          createdOn: new Map(history.map(({ id, createdAt }) => [id, dayOfInstant(createdAt)])),
           startedOn: new Map(history.map((habit) => [habit.id, startOf(habit)])),
           excuses,
         })
@@ -234,11 +238,11 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     [currentMonth, isChecked, month, today],
   )
 
-  /** As vezes que as justificativas cobrem num intervalo, com a meta dada. */
+  /** As vezes que as justificativas cobrem num intervalo, com as metas dadas. */
   const coveredIn = useCallback(
-    (habitId: string, weeklyGoal: number, range: DayRange) =>
+    (habitId: string, goals: GoalOn, range: DayRange) =>
       coveredTimes(
-        weeklyGoal,
+        goals,
         range,
         (day) => isChecked(habitId, day),
         (day) => isExcused(habitId, day),
@@ -247,14 +251,20 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
   )
 
   const weekCovered = useCallback(
-    ({ id, weeklyGoal }: Habit, day: string) => coveredIn(id, weeklyGoal, weekOf(day)),
+    (habit: Habit, day: string) => coveredIn(habit.id, (item) => goalOn(habit, item), weekOf(day)),
     [coveredIn],
   )
 
+  const createdOn = data?.createdOn
   const startedOn = data?.startedOn
 
   const monthProgress = useCallback(
-    (habitId: string) => {
+    (habit: Habit) => {
+      const habitId = habit.id
+      const goalWith = (weeklyGoal: number): GoalOn => {
+        const changed = withGoal(habit, weeklyGoal, today, createdOn?.get(habitId) ?? today)
+        return (day) => goalOn(changed, day)
+      }
       const range = monthRange(currentMonth)
       // Marcar ou justificar um dia de antes do cadastro adianta o começo.
       const start = startedOn?.get(habitId) ?? today
@@ -270,10 +280,11 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
         excusedToday: isExcused(habitId, today),
         swappedToday: swapOn(habitId, today) !== null,
         daysOff: daysIn({ from: today, to: range.to }).filter((day) => isExcused(habitId, day)).length,
-        covered: (weeklyGoal: number) => coveredIn(habitId, weeklyGoal, { from, to: range.to }),
+        goalWith,
+        covered: (weeklyGoal: number) => coveredIn(habitId, goalWith(weeklyGoal), { from, to: range.to }),
       }
     },
-    [coveredIn, currentMonth, isChecked, isExcused, monthCount, startedOn, swapOn, today],
+    [coveredIn, createdOn, currentMonth, isChecked, isExcused, monthCount, startedOn, swapOn, today],
   )
 
   /** Roda uma gravação e conta o começo e o fim dela em `writes`. */
@@ -290,7 +301,8 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     async (habit: Habit, day: string) => {
       const id = checkKey(habit.id, day)
       const marking = !isChecked(habit.id, day)
-      const reachesGoal = marking && weekCount(habit.id, day) + 1 === habit.weeklyGoal
+      const goal = goalOn(habit, day)
+      const reachesGoal = marking && weekCount(habit.id, day) + 1 === goal
       const date = formatDay(day)
 
       setPending((current) => new Set(current).add(id))
@@ -301,7 +313,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
             success: marking
               ? {
                   message: `“${habit.name}”: ${date} marcado.`,
-                  description: reachesGoal ? `Meta da semana batida: ${habit.weeklyGoal} de ${habit.weeklyGoal}.` : undefined,
+                  description: reachesGoal ? `Meta da semana batida: ${goal} de ${goal}.` : undefined,
                 }
               : `“${habit.name}”: ${date} desmarcado.`,
             error: failure(marking ? 'Não foi possível marcar o dia.' : 'Não foi possível desmarcar o dia.'),
@@ -330,7 +342,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
   const save = useCallback(
     (input: HabitInput, id?: string) =>
       write(async () => {
-        const saved = await toast.action(id ? habitsApi.update(id, input) : habitsApi.create(input), {
+        const saved = await toast.action(id ? habitsApi.update(id, input, today) : habitsApi.create(input), {
           loading: 'Salvando hábito…',
           success: (habit) => (id ? `Alterações em “${habit.name}” salvas.` : `“${habit.name}” criado.`),
           error: failure('Não foi possível salvar o hábito.'),
@@ -340,8 +352,13 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
           const habits = id
             ? current.habits.map((habit) => (habit.id === id ? saved : habit))
             : [...current.habits, saved]
-          const startedOn = id ? current.startedOn : new Map(current.startedOn).set(saved.id, today)
-          return { ...current, habits, startedOn }
+          if (id) return { ...current, habits }
+          return {
+            ...current,
+            habits,
+            createdOn: new Map(current.createdOn).set(saved.id, today),
+            startedOn: new Map(current.startedOn).set(saved.id, today),
+          }
         })
       }),
     [toast, today, write],

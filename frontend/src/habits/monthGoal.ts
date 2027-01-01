@@ -1,4 +1,5 @@
 import { daysIn, monthOf, monthRange } from '../lib/calendar'
+import type { GoalOn } from './goals'
 
 /** Como o hábito vai no mês de hoje. */
 export interface MonthProgress {
@@ -14,7 +15,9 @@ export interface MonthProgress {
   swappedToday: boolean
   /** Dias justificados de hoje até o fim do mês: neles não dá para fazer. */
   daysOff: number
-  /** Quantas vezes do mês as justificativas cobrem, com esta meta por semana. */
+  /** A meta de cada dia do mês, com esta desta semana em diante: as semanas antigas ficam com a delas. */
+  goalWith: (weeklyGoal: number) => GoalOn
+  /** Quantas vezes do mês as justificativas cobrem, com esta meta desta semana em diante. */
   covered: (weeklyGoal: number) => number
 }
 
@@ -45,12 +48,15 @@ function tierOf(percent: number): Tier {
  * (meses de 31 dias). No primeiro mês do hábito, conta só do começo dele em diante,
  * mas nunca fica abaixo da meta da semana, enquanto ela couber nos dias que há: quem
  * começa no dia 28 com 3 por semana tem de fazer 3, e não a proporção de 4 dias, 2.
+ * Se a meta mudou no meio do mês, cada dia entra com a da semana dele.
  */
 export function monthGoal(weeklyGoal: number, progress: MonthProgress): MonthGoal {
   const { today, from, count, doneToday, daysOff } = progress
   const { to } = monthRange(monthOf(today))
-  const days = daysIn({ from, to }).length
-  const target = Math.max(Math.min(weeklyGoal, days), Math.round((weeklyGoal * days) / 7))
+  const goalOn = progress.goalWith(weeklyGoal)
+  const goals = daysIn({ from, to }).map((day) => goalOn(day))
+  const proportion = Math.round(goals.reduce((total, goal) => total + goal, 0) / 7)
+  const target = Math.max(Math.min(...goals, goals.length), proportion)
   const covered = Math.min(progress.covered(weeklyGoal), Math.max(0, target - count))
   const percent = Math.floor(((count + covered) * 100) / target)
   return {
