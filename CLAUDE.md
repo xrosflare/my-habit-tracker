@@ -83,15 +83,27 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
 - A meta é a quantidade de **dias por semana** (1 a 7), em qualquer dia. A
   semana vai de domingo a sábado.
+- Mudar a meta vale **da semana de hoje em diante**. `habits.weekly_goal` é a de agora, e as
+  de antes ficam em `habit_past_goals`, cada uma até um sábado. Para qualquer conta de um dia
+  que não seja hoje, use `goalOn(habit, day)` (`src/habits/goals.ts`), nunca
+  `habit.weeklyGoal`. Num hábito criado na própria semana, mudar a meta é corrigi-la, e não
+  guarda nada. A regra está em dois lugares, que mudam juntos: `HabitsService.keepGoal` e
+  `withGoal`, que mostra o resultado antes de salvar.
+- Sequência (`src/habits/streak.ts`): semanas seguidas com a meta **batida**. Mantida por
+  justificativa não soma nem quebra; a semana de hoje só entra quando é batida.
+- Hábito arquivado (`archived_at`) guarda tudo e continua dono do nome. A API devolve todos;
+  o `useHabitCalendar` separa `habits`, os ativos, de `archived`. Só a visão do ano mostra os
+  arquivados, e em todos os anos desde que começaram: é lá que se reativa.
 - Uma marca por hábito e por dia (chave primária de `habit_checks`). Marcar e
   desmarcar são idempotentes.
 - O dia é o do calendário da pessoa, em texto `AAAA-MM-DD`, sem hora nem fuso.
   No frontend, só `toDay` (`src/lib/calendar.ts`) olha o relógio; as outras
   contas são com texto e UTC. Não use `new Date()` direto nas telas.
 - "14ª vez em janeiro, 29ª desde o início" conta até aquele dia, com ele, a partir da
-  primeira marca (não do cadastro). É conta do frontend: os dias do mês mais o total
-  dos meses anteriores, de `/habits/history`.
-- A meta do mês (`src/habits/monthGoal.ts`) é a da semana × dias ÷ 7, arredondada. No
+  primeira marca (não do cadastro). É conta do frontend, com os dias de `/habits/history`,
+  que traz todos, de todos os anos.
+- A meta do mês (`src/habits/monthGoal.ts`) é a soma da meta de cada dia ÷ 7, arredondada:
+  com a mesma meta no mês todo, meta × dias ÷ 7. No
   primeiro mês do hábito, os dias contam do começo dele: o cadastro ou a primeira
   marca, o que vier antes; a meta não fica abaixo da semanal, enquanto ela couber nesses
   dias. A porcentagem arredonda para baixo: 100% só com a meta batida.
@@ -130,9 +142,10 @@ Central: uma mudança no fluxo daqui precisa continuar valendo para ele.
 
 - Chamadas à API passam por `src/api/client.ts`. Hábitos e marcas ficam em
   `src/habits/useHabitCalendar.ts`, que refaz a leitura que cruzou com uma
-  gravação (`writes`): não grave por fora dele. Ele busca sempre o mês mostrado e o de
-  hoje. Enquanto o mês não carrega, `doneCount` devolve `null`: a dica sai sem número,
-  em vez de um número errado.
+  gravação (`writes`): não grave por fora dele. A exceção é reativar na visão do ano, que não
+  usa o hook. Ele tem os dias de todos os meses e relê tudo a cada troca de mês, para pegar o
+  que foi marcado em outro aparelho. Enquanto relê, `doneCount` devolve `null`: a dica sai sem
+  número, em vez de um número errado.
 - Sem sessão, ou com qualquer 401, o `AuthProvider` leva à Central
   (`src/auth/central.ts`), que tem a trava contra ida e volta sem fim. As páginas
   `/saiu`, `/nao-entrou` e `/entrar` (modo DEV) são públicas e ficam fora dele. Para sair do React, use
