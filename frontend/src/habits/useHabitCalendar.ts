@@ -6,6 +6,7 @@ import { useToast } from '../toast/context'
 import { failure } from '../toast/failure'
 import type { DoneCount } from './doneCount'
 import { coveredTimes, excuseOf, formatPeriod } from './excuses'
+import { unarchiveMessages } from './archive'
 import type { MonthProgress } from './monthGoal'
 import { swapName, swapOf } from './swaps'
 import { firstMonth } from './yearSummary'
@@ -37,6 +38,7 @@ function startOf(habit: HabitHistory): string {
 
 interface Loaded {
   key: string
+  /** Os ativos e os arquivados, do mais antigo ao mais novo. */
   habits: Habit[]
   checks: ReadonlySet<string>
   /**
@@ -52,8 +54,9 @@ interface Loaded {
 
 export interface HabitCalendar {
   status: 'loading' | 'ready' | 'error'
-  /** `null` até a primeira carga. Ao trocar de mês, continua com os que já tinha. */
+  /** Os ativos. `null` até a primeira carga. Ao trocar de mês, continua com os que já tinha. */
   habits: Habit[] | null
+  archived: Habit[]
   isChecked: (habitId: string, day: string) => boolean
   isPending: (habitId: string, day: string) => boolean
   /** Dias feitos na semana (domingo a sábado) em que está o dia. */
@@ -84,6 +87,10 @@ export interface HabitCalendar {
   save: (input: HabitInput, id?: string) => Promise<void>
   /** Exclui o hábito e as marcas dele. Rejeita se a API recusar. */
   remove: (habit: Habit) => Promise<void>
+  /** Tira o hábito do dia a dia, sem perder nada. Rejeita se a API recusar. */
+  archive: (habit: Habit) => Promise<void>
+  /** Traz de volta um arquivado. Rejeita se a API recusar. */
+  unarchive: (habit: Habit) => Promise<void>
   /** Cria (sem `id`) ou altera uma justificativa, e a devolve. Rejeita se a API recusar. */
   saveExcuse: (habit: Habit, input: ExcuseInput, id?: string) => Promise<HabitExcuse>
   /** Exclui a justificativa. Rejeita se a API recusar. */
@@ -145,7 +152,9 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
   }, [key, month, currentMonth])
 
   const status = data?.key === key ? 'ready' : failedKey === key ? 'error' : 'loading'
-  const habits = data?.habits ?? null
+  const all = data?.habits
+  const habits = useMemo(() => all?.filter(({ archivedAt }) => archivedAt === null) ?? null, [all])
+  const archived = useMemo(() => all?.filter(({ archivedAt }) => archivedAt !== null) ?? [], [all])
   const checks = data?.checks
   // Enquanto o mês não chega, só há marcas da ponta dele: a conta sairia errada.
   const before = status === 'ready' ? data?.before : undefined
@@ -205,9 +214,9 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
   const swapOn = useCallback(
     (habitId: string, day: string) => {
       const swap = isExcused(habitId, day) ? swapOf(excuseOn(habitId, day), day) : null
-      return swap && swapName(swap, habits ?? [])
+      return swap && swapName(swap, all ?? [])
     },
-    [excuseOn, habits, isExcused],
+    [all, excuseOn, isExcused],
   )
 
   const swapCount = useCallback(
@@ -353,6 +362,43 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     [toast, write],
   )
 
+  /** Troca só a data do arquivamento na lista: o resto do hábito continua carregado. */
+  const setArchivedAt = useCallback(
+    (id: string, archivedAt: string | null) =>
+      setData((current) =>
+        current
+          ? { ...current, habits: current.habits.map((habit) => (habit.id === id ? { ...habit, archivedAt } : habit)) }
+          : current,
+      ),
+    [],
+  )
+
+  const archive = useCallback(
+    (habit: Habit) =>
+      write(async () => {
+        await toast.action(habitsApi.archive(habit.id), {
+          loading: 'Arquivando hábito…',
+          success: {
+            message: `“${habit.name}” arquivado.`,
+            description: 'Os dias marcados continuam na Visão do ano, e lá dá para reativar.',
+          },
+          error: failure('Não foi possível arquivar o hábito.'),
+        })
+        // A hora certa é a do servidor; aqui só importa que ele não está mais ativo.
+        setArchivedAt(habit.id, `${today}T12:00:00.000Z`)
+      }),
+    [setArchivedAt, toast, today, write],
+  )
+
+  const unarchive = useCallback(
+    (habit: Habit) =>
+      write(async () => {
+        await toast.action(habitsApi.unarchive(habit.id), unarchiveMessages(habit))
+        setArchivedAt(habit.id, null)
+      }),
+    [setArchivedAt, toast, write],
+  )
+
   const saveExcuse = useCallback(
     (habit: Habit, input: ExcuseInput, id?: string) =>
       write(async () => {
@@ -427,6 +473,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     () => ({
       status,
       habits,
+      archived,
       isChecked,
       isPending,
       weekCount,
@@ -443,6 +490,8 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
       toggle,
       save,
       remove,
+      archive,
+      unarchive,
       saveExcuse,
       removeExcuse,
       saveSwaps,
@@ -451,6 +500,7 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
     [
       status,
       habits,
+      archived,
       isChecked,
       isPending,
       weekCount,
@@ -467,6 +517,8 @@ export function useHabitCalendar(month: string, today: string): HabitCalendar {
       toggle,
       save,
       remove,
+      archive,
+      unarchive,
       saveExcuse,
       removeExcuse,
       saveSwaps,

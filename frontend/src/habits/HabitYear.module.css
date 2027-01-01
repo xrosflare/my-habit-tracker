@@ -37,6 +37,10 @@
   font-weight: 700;
 }
 
+.unarchive {
+  margin-top: 0.75rem;
+}
+
 @media (max-width: 56rem) {
   .habit {
     grid-template-columns: minmax(0, 1fr);

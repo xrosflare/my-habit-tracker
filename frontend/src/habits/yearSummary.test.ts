@@ -36,6 +36,14 @@ describe('summarizeYear', () => {
     expect(countsOf(history, '2026')?.slice(0, 5)).toEqual([0, 0, 0, 0, null])
   })
 
+  it('num hábito arquivado, os meses depois do arquivamento ficam sem registro', () => {
+    const archived = { ...habit('2026-01-10T12:00:00Z', { '2026-01': 3 }), archivedAt: '2026-02-15T12:00:00Z' }
+
+    expect(countsOf(archived, '2026')?.slice(0, 5)).toEqual([3, 0, null, null, null])
+    expect(summarizeYear(archived, '2026', TODAY)).toMatchObject({ archivedOn: '2026-02-15', inYear: 3 })
+    expect(summarizeYear(habit('2026-01-10T12:00:00Z'), '2026', TODAY)).toMatchObject({ archivedOn: null })
+  })
+
   it('não existe resumo de um ano antes do começo', () => {
     expect(summarizeYear(habit('2026-01-01T12:00:00Z'), '2025', TODAY)).toBeNull()
   })

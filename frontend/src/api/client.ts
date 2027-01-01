@@ -118,6 +118,9 @@ export const habitsApi = {
   create: (data: HabitInput) => request<Habit>('/habits', { method: 'POST', json: data }),
   update: (id: string, data: HabitInput) => request<Habit>(habitPath(id), { method: 'PATCH', json: data }),
   remove: (id: string) => request<void>(habitPath(id), { method: 'DELETE' }),
+  /** Tira o hábito do dia a dia, sem perder os dias marcados. */
+  archive: (id: string) => request<void>(`${habitPath(id)}/archive`, { method: 'PUT' }),
+  unarchive: (id: string) => request<void>(`${habitPath(id)}/archive`, { method: 'DELETE' }),
   /** Criação e dias feitos por mês de cada hábito, para a visão do ano. */
   history: () => request<HabitHistory[]>('/habits/history'),
   /** Dias marcados no intervalo (com as pontas), de todos os hábitos. */

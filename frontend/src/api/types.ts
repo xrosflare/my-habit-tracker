@@ -60,6 +60,8 @@ export interface HabitInput {
 
 export interface Habit extends HabitInput {
   id: string
+  /** Quando a pessoa parou de acompanhar o hábito; `null` se ele está ativo. */
+  archivedAt: string | null
 }
 
 /** O hábito com a data de criação e os dias feitos em cada mês, de todos os anos. */

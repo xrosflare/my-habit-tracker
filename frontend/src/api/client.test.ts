@@ -36,6 +36,18 @@ describe('cliente da API', () => {
     ])
   })
 
+  it('monta as rotas de arquivar e reativar', async () => {
+    const fetchMock = stubFetch(() => new Response(null, { status: 204 }))
+
+    await habitsApi.archive('h1')
+    await habitsApi.unarchive('h1')
+
+    expect(fetchMock.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
+      'PUT /api/habits/h1/archive',
+      'DELETE /api/habits/h1/archive',
+    ])
+  })
+
   it('monta as rotas das justificativas, com o corpo em JSON', async () => {
     const excuse = { reason: 'Faltou luz', from: '2026-12-30', to: '2026-12-31' }
     const fetchMock = stubFetch(() => json(200, { id: 'e1', habitId: 'h1', ...excuse }))

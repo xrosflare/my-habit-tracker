@@ -721,6 +721,128 @@ describe('Cadastro de hábito', () => {
   })
 })
 
+describe('Arquivar um hábito', () => {
+  const ARCHIVED: Habit = { ...GYM, archivedAt: '2026-11-20T12:00:00.000Z' }
+  const checks = { [GYM.id]: ['2026-12-09'] }
+  const article = (name: string) => screen.findByRole('article', { name })
+
+  it('sai do painel, do calendário e da lista do dia, e o aviso diz onde ele ficou', async () => {
+    const { calls } = fakeServer({ habits: [GYM, READING], checks })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    await user.click(screen.getByRole('button', { name: 'Arquivar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls('PUT')).toEqual([{ path: `/api/habits/${GYM.id}/archive`, body: undefined }])
+    expect(screen.queryByRole('checkbox', { name: /Academia/ })).not.toBeInTheDocument()
+    expect(dayButton('9 de dezembro')).toHaveAccessibleName('9 de dezembro, quarta-feira. Nada marcado')
+    await user.click(dayButton('9 de dezembro'))
+    const list = within(screen.getByRole('dialog'))
+    expect(list.getAllByRole('checkbox').map((row) => row.textContent)).toEqual([expect.stringContaining('Leitura')])
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'success')
+    expect(toasts()[0]).toHaveTextContent('“Academia” arquivado.')
+    expect(toasts()[0]).toHaveTextContent('continuam na Visão do ano')
+  })
+
+  it('se a API falhar, o hábito continua, e o aviso é vermelho', async () => {
+    fakeServer({ habits: [GYM], answers: { [`PUT /api/habits/${GYM.id}/archive`]: () => json(500, {}) } })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    await user.click(screen.getByRole('button', { name: 'Arquivar' }))
+
+    await waitFor(() => expect(toasts()[0]).toHaveAttribute('data-kind', 'error'))
+    expect(toasts()[0]).toHaveTextContent('Não foi possível arquivar o hábito.')
+    expect(screen.getByRole('button', { name: 'Arquivar' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(habitRow(/Academia/)).toBeVisible()
+  })
+
+  it('ao excluir, a confirmação lembra que dá para arquivar', async () => {
+    fakeServer({ habits: [GYM] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Academia' }))
+    await user.click(screen.getByRole('button', { name: 'Excluir hábito' }))
+
+    expect(screen.getByText('Para só parar de acompanhar, arquive: os dias ficam guardados.')).toBeVisible()
+  })
+
+  it('com todos arquivados, o painel diz onde eles estão', async () => {
+    fakeServer({ habits: [ARCHIVED] })
+    await openCalendar()
+
+    expect(screen.getByText(/Seus hábitos estão arquivados. Reative um na Visão do ano/)).toBeVisible()
+  })
+
+  it('na visão do ano, o arquivado fica no fim e volta ao calendário com os dias que tinha', async () => {
+    const { calls } = fakeServer({ habits: [ARCHIVED, READING], checks })
+    const user = await openCalendar()
+    await user.click(screen.getByRole('link', { name: 'Visão do ano' }))
+
+    expect(await article('Academia')).toHaveTextContent('Arquivado em 20 de novembro de 2026')
+    expect(await article('Leitura')).not.toHaveTextContent('Arquivado')
+    expect(screen.getAllByRole('article').map((item) => item.querySelector('h2')?.textContent)).toEqual([
+      'Leitura',
+      'Academia',
+    ])
+    await user.click(screen.getByRole('button', { name: 'Reativar Academia' }))
+
+    await waitFor(() => expect(screen.queryByText(/^Arquivado em/)).not.toBeInTheDocument())
+    expect(calls('DELETE')).toEqual([{ path: `/api/habits/${GYM.id}/archive`, body: undefined }])
+    expect(toasts()[0]).toHaveTextContent('“Academia” reativado, com os dias que já tinha.')
+    await user.click(screen.getByRole('link', { name: 'Voltar ao mês' }))
+    expect(await screen.findByRole('checkbox', { name: /Academia/ })).toBeVisible()
+    await waitFor(() => expect(dayButton('9 de dezembro')).toHaveAccessibleName(/Feito: Academia$/))
+  })
+
+  it('se a reativação falhar, o botão volta, e o aviso é vermelho', async () => {
+    window.history.replaceState(null, '', '/ano')
+    fakeServer({
+      habits: [ARCHIVED],
+      answers: { [`DELETE /api/habits/${GYM.id}/archive`]: () => json(500, {}) },
+    })
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Reativar Academia' }))
+
+    await waitFor(() => expect(toasts()[0]).toHaveTextContent('Não foi possível reativar o hábito.'))
+    expect(toasts()[0]).toHaveAttribute('data-kind', 'error')
+    expect(screen.getByRole('button', { name: 'Reativar Academia' })).toBeEnabled()
+  })
+
+  it('criar outro com o mesmo nome oferece reativar o arquivado', async () => {
+    const { calls } = fakeServer({ habits: [ARCHIVED, READING], checks })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: 'Novo hábito' }))
+    const field = screen.getByLabelText('Qual é o hábito?')
+    await user.type(field, 'academi')
+    expect(screen.queryByRole('button', { name: 'Reativar hábito' })).not.toBeInTheDocument()
+    await user.type(field, 'a')
+    expect(field).toHaveAccessibleDescription(/“Academia” está arquivado, com os dias que você já marcou/)
+    await user.click(screen.getByRole('button', { name: 'Reativar hábito' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(habitRow(/Academia/)).toHaveTextContent('1 vez em dezembro')
+    expect(dayButton('9 de dezembro')).toHaveAccessibleName(/Feito: Academia$/)
+    expect(calls('POST')).toEqual([])
+  })
+
+  it('não entra nas opções de troca, e a troca antiga por ele mantém o nome', async () => {
+    const swaps = [{ date: TODAY, activity: 'Academia', otherHabitId: GYM.id }]
+    const excuse: HabitExcuse = { id: 'e-1', habitId: READING.id, reason: 'Luz', from: TODAY, to: TODAY, swaps }
+    fakeServer({ habits: [{ ...ARCHIVED, name: 'Musculação' }, READING], excuses: [excuse] })
+    const user = await openCalendar()
+
+    await user.click(screen.getByRole('button', { name: /^Trocado por Musculação/ }))
+
+    expect(screen.queryByRole('group', { name: 'Foi outro hábito seu?' })).not.toBeInTheDocument()
+  })
+})
+
 describe('Incentivo ao editar um hábito', () => {
   /** Os `count` primeiros dias de dezembro. Com 3 por semana, a meta do mês é 13. */
   const december = (count: number) =>

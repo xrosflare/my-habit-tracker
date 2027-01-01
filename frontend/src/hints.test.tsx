@@ -142,6 +142,23 @@ describe('Toda tela tem dica no que não se explica sozinho', () => {
     expect(hintProblems()).toEqual([])
   })
 
+  it('hábito arquivado: na visão do ano e no cadastro de outro com o mesmo nome', async () => {
+    fakeServer({ habits: [GYM, READING].map((habit) => ({ ...habit, archivedAt: '2026-12-01T12:00:00.000Z' })) })
+    const user = await openCalendar()
+    await user.click(button('Novo hábito'))
+    await user.type(screen.getByLabelText('Qual é o hábito?'), 'Leitura')
+    expect(button('Reativar hábito')).toHaveAttribute('title', 'Voltar a acompanhar “Leitura”, em vez de criar outro')
+    expect(hintProblems()).toEqual([])
+
+    await user.click(button('Fechar'))
+    await user.click(screen.getByRole('link', { name: 'Visão do ano' }))
+    expect(await screen.findByRole('button', { name: 'Reativar Academia' })).toHaveAttribute(
+      'title',
+      'Voltar a acompanhar “Academia”, com os dias que já tinha',
+    )
+    expect(hintProblems()).toEqual([])
+  })
+
   it.each([
     ['/saiu', 'Você saiu'],
     ['/nao-entrou?motivo=central', 'Não deu para entrar'],
@@ -209,6 +226,30 @@ describe('Botão bloqueado enquanto a ação corre: a dica diz o motivo', () => 
 
     await user.click(button('Excluir tudo'))
     await whileWaiting(release, ['Excluindo…', 'Manter hábito'], 'Espere: o hábito está sendo excluído')
+  })
+
+  it('arquivar e reativar', async () => {
+    const archiving = heldResponse()
+    const unarchiving = heldResponse()
+    const path = `/api/habits/${GYM.id}/archive`
+    const server = fakeServer({
+      habits: [GYM],
+      answers: { [`PUT ${path}`]: archiving.answer, [`DELETE ${path}`]: unarchiving.answer },
+    })
+    const user = await openCalendar()
+    await user.click(button('Editar Academia'))
+    await user.click(button('Arquivar'))
+    await whileWaiting(
+      archiving.release,
+      ['Arquivando…', 'Excluir hábito', 'Salvar hábito'],
+      'Espere: o hábito está sendo arquivado',
+    )
+
+    await user.click(button('Fechar'))
+    server.state.habits = [{ ...GYM, archivedAt: '2026-12-01T12:00:00.000Z' }]
+    await user.click(screen.getByRole('link', { name: 'Visão do ano' }))
+    await user.click(await screen.findByRole('button', { name: 'Reativar Academia' }))
+    await whileWaiting(unarchiving.release, ['Reativando… Academia'], 'Espere: “Academia” está sendo reativado')
   })
 
   it('salvar e excluir uma justificativa', async () => {

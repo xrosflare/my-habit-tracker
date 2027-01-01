@@ -4,6 +4,7 @@ import { HABIT_COLORS, HABIT_ICONS, type Habit, type HabitColor, type HabitIcon,
 import { Dialog } from '../components/Dialog'
 import { initialOf } from '../lib/text'
 import { useToast } from '../toast/context'
+import { archivedNamed } from './archive'
 import { HABIT_ICON_ART } from './habitIcons'
 import { MonthCheer } from './MonthCheer'
 import type { MonthProgress } from './monthGoal'
@@ -26,6 +27,9 @@ const NO_ICON_HINT = 'Sem imagem: fica a inicial do nome'
 const NAME_LIMIT = 60
 const NAME_REQUIRED = 'Informe o nome do hábito'
 
+/** O que está em andamento, para a dica dos botões bloqueados. */
+const BUSY = { saving: 'salvo', archiving: 'arquivado', unarchiving: 'reativado', removing: 'excluído' }
+
 function goalText(goal: number): string {
   if (goal === 7) return 'Todos os dias.'
   return goal === 1 ? 'Uma vez por semana, no dia que der.' : `${goal} vezes por semana, em qualquer dia.`
@@ -36,27 +40,41 @@ interface HabitDialogProps {
   habit?: Habit
   /** Como o hábito vai no mês; sem ele (hábito novo), não há saudação. */
   progress?: MonthProgress
+  /** Os arquivados: um hábito novo com o nome de um deles pode ser ele de volta. */
+  archived: Habit[]
   /** Cor sugerida para um hábito novo. */
   suggestedColor: HabitColor
   onSave: (input: HabitInput, id?: string) => Promise<void>
+  onArchive: (habit: Habit) => Promise<void>
+  onUnarchive: (habit: Habit) => Promise<void>
   onRemove: (habit: Habit) => Promise<void>
   onClose: () => void
 }
 
-export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove, onClose }: HabitDialogProps) {
+export function HabitDialog({
+  habit,
+  progress,
+  archived,
+  suggestedColor,
+  onSave,
+  onArchive,
+  onUnarchive,
+  onRemove,
+  onClose,
+}: HabitDialogProps) {
   const toast = useToast()
   const [name, setName] = useState(habit?.name ?? '')
   const [weeklyGoal, setWeeklyGoal] = useState(habit?.weeklyGoal ?? 3)
   const [color, setColor] = useState<HabitColor>(habit?.color ?? suggestedColor)
   const [icon, setIcon] = useState<HabitIcon | null>(habit?.icon ?? null)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'saving' | 'removing' | null>(null)
+  const [busy, setBusy] = useState<keyof typeof BUSY | null>(null)
   const [confirming, setConfirming] = useState(false)
   const id = useId()
 
   /** A dica de um botão ou, com tudo bloqueado, o que está em andamento. */
-  const hint = (text: string) =>
-    busy ? `Espere: o hábito está sendo ${busy === 'saving' ? 'salvo' : 'excluído'}` : text
+  const hint = (text: string) => (busy ? `Espere: o hábito está sendo ${BUSY[busy]}` : text)
+  const namesake = habit ? undefined : archivedNamed(name, archived)
 
   async function handleSubmit(event: FormEvent, close: () => void) {
     event.preventDefault()
@@ -77,13 +95,14 @@ export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove,
     }
   }
 
-  async function handleRemove(target: Habit, close: () => void) {
-    setBusy('removing')
+  /** Arquiva, reativa ou exclui, e fecha a janela. */
+  async function run(action: Exclude<typeof busy, 'saving' | null>, promise: Promise<void>, close: () => void) {
+    setBusy(action)
     try {
-      await onRemove(target)
+      await promise
       close()
     } catch {
-      // O aviso vermelho já explicou; o hábito continua aqui.
+      // O aviso vermelho já explicou; a janela continua como estava.
       setBusy(null)
     }
   }
@@ -107,13 +126,29 @@ export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove,
                 // Ao editar, o foco no nome rolaria a saudação para fora da vista no celular.
                 data-autofocus={habit ? undefined : true}
                 aria-invalid={error !== null}
-                aria-describedby={error ? `${id}-error ${id}-help` : `${id}-help`}
+                aria-describedby={[error && `${id}-error`, namesake && `${id}-archived`, `${id}-help`]
+                  .filter(Boolean)
+                  .join(' ')}
                 onChange={(event) => setName(event.target.value)}
               />
               {error && (
                 <p id={`${id}-error`} className={styles.error}>
                   {error}
                 </p>
+              )}
+              {namesake && (
+                <div className={styles.archived}>
+                  <p id={`${id}-archived`}>“{namesake.name}” está arquivado, com os dias que você já marcou.</p>
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    title={hint(`Voltar a acompanhar “${namesake.name}”, em vez de criar outro`)}
+                    disabled={busy !== null}
+                    onClick={() => void run('unarchiving', onUnarchive(namesake), close)}
+                  >
+                    {busy === 'unarchiving' ? 'Reativando…' : 'Reativar hábito'}
+                  </button>
+                </div>
               )}
               <p id={`${id}-help`} className={styles.hint}>
                 Até {NAME_LIMIT} letras, com os espaços.
@@ -194,6 +229,7 @@ export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove,
           {confirming && habit ? (
             <div className={styles.footer} role="group" aria-label="Confirmar exclusão">
               <p className={styles.confirm}>Excluir “{habit.name}” apaga também todos os dias marcados e justificados.</p>
+              <p className={styles.alternative}>Para só parar de acompanhar, arquive: os dias ficam guardados.</p>
               <button
                 type="button"
                 className="button button-outline"
@@ -208,7 +244,7 @@ export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove,
                 className="button button-danger"
                 title={hint(`Apagar “${habit.name}” e todos os dias marcados, para sempre`)}
                 disabled={busy !== null}
-                onClick={() => void handleRemove(habit, close)}
+                onClick={() => void run('removing', onRemove(habit), close)}
               >
                 {busy === 'removing' ? 'Excluindo…' : 'Excluir tudo'}
               </button>
@@ -224,6 +260,17 @@ export function HabitDialog({ habit, progress, suggestedColor, onSave, onRemove,
                   onClick={() => setConfirming(true)}
                 >
                   Excluir hábito
+                </button>
+              )}
+              {habit && (
+                <button
+                  type="button"
+                  className="button button-outline"
+                  title={hint(`Tirar “${habit.name}” do calendário, sem perder os dias marcados`)}
+                  disabled={busy !== null}
+                  onClick={() => void run('archiving', onArchive(habit), close)}
+                >
+                  {busy === 'archiving' ? 'Arquivando…' : 'Arquivar'}
                 </button>
               )}
               <button

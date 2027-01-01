@@ -179,6 +179,17 @@
   justify-self: start;
 }
 
+/* O nome digitado é o de um hábito arquivado: a saída está ao lado do campo. */
+.archived {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
 /* As sete opções são uma semana da folhinha. */
 .goals {
   display: grid;
@@ -300,6 +311,12 @@
 }
 
 .confirm {
-  flex: 1 1 14rem;
+  flex: 1 1 100%;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.alternative {
+  flex: 1 1 14rem;
+  color: var(--muted);
 }

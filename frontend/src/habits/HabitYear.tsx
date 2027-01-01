@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { Habit } from '../api/types'
 import { formatFullDay } from '../lib/calendar'
 import { times } from '../lib/text'
@@ -11,11 +11,22 @@ interface HabitYearProps {
   habit: Habit
   year: string
   summary: YearSummary
+  /** Volta a acompanhar um hábito arquivado. Rejeita se a API recusar. */
+  onUnarchive: (habit: Habit) => Promise<void>
 }
 
 /** Um hábito na visão do ano: quando começou, quantas vezes foi feito e mês a mês. */
-export function HabitYear({ habit, year, summary }: HabitYearProps) {
+export function HabitYear({ habit, year, summary, onUnarchive }: HabitYearProps) {
   const nameId = useId()
+  const [busy, setBusy] = useState(false)
+
+  function handleUnarchive() {
+    setBusy(true)
+    // Se falhar, o aviso vermelho já explicou, e o botão volta.
+    void onUnarchive(habit)
+      .catch(() => {})
+      .finally(() => setBusy(false))
+  }
 
   return (
     <article className={styles.habit} aria-labelledby={nameId}>
@@ -32,9 +43,27 @@ export function HabitYear({ habit, year, summary }: HabitYearProps) {
             {habit.name}
           </h2>
           <p className={styles.created}>Criado em {formatFullDay(summary.createdOn)}</p>
+          {summary.archivedOn && (
+            <p className={styles.created}>Arquivado em {formatFullDay(summary.archivedOn)}</p>
+          )}
           <p className={styles.counts}>
             {times(summary.inYear)} em {year}, {summary.total} no total
           </p>
+          {summary.archivedOn && (
+            <button
+              type="button"
+              className={`button button-outline ${styles.unarchive}`}
+              title={
+                busy
+                  ? `Espere: “${habit.name}” está sendo reativado`
+                  : `Voltar a acompanhar “${habit.name}”, com os dias que já tinha`
+              }
+              disabled={busy}
+              onClick={handleUnarchive}
+            >
+              {busy ? 'Reativando…' : 'Reativar'} <span className="visually-hidden">{habit.name}</span>
+            </button>
+          )}
         </div>
       </div>
       <YearBars months={summary.months} color={habit.color} />

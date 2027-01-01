@@ -5,8 +5,15 @@ import { json } from './api'
 export const ANA: User = { id: 'u-ana', name: 'Ana Souza', username: 'ana', dev: false }
 export const BRUNO: User = { id: 'u-bruno', name: 'Bruno Lima', username: 'bruno', dev: false }
 
-export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell' }
-export const READING: Habit = { id: 'h-reading', name: 'Leitura', weeklyGoal: 5, color: 'teal', icon: null }
+export const GYM: Habit = { id: 'h-gym', name: 'Academia', weeklyGoal: 3, color: 'blue', icon: 'dumbbell', archivedAt: null }
+export const READING: Habit = {
+  id: 'h-reading',
+  name: 'Leitura',
+  weeklyGoal: 5,
+  color: 'teal',
+  icon: null,
+  archivedAt: null,
+}
 
 /** Para onde a API manda o navegador depois de sair. */
 export const CENTRAL_SIGN_OUT = 'http://localhost:8080/oidc/logout?id_token_hint=abc'
@@ -74,7 +81,7 @@ export function fakeServer({
     if (route === 'GET /api/auth/me') return json(200, state.user)
     if (route === 'GET /api/habits') return json(200, state.habits)
     if (route === 'POST /api/habits') {
-      const habit = { id: `h-${state.habits.length + 1}`, ...(body as HabitInput) }
+      const habit = { id: `h-${state.habits.length + 1}`, ...(body as HabitInput), archivedAt: null }
       state.habits.push(habit)
       return json(201, habit)
     }
@@ -122,6 +129,11 @@ export function fakeServer({
       }
       state.excuses = [...kept, excuse].sort((a, b) => a.from.localeCompare(b.from))
       return json(date ? 200 : 201, excuse)
+    }
+    if (kind === 'archive') {
+      const archivedAt = method === 'PUT' ? new Date().toISOString() : null
+      state.habits = state.habits.map((item) => (item.id === id ? { ...item, archivedAt } : item))
+      return noContent()
     }
     if (area === 'habits' && date) {
       state.checks = state.checks.filter((check) => check.habitId !== id || check.date !== date)

@@ -10,6 +10,8 @@ import styles from './WeekPanel.module.css'
 
 interface WeekPanelProps {
   habits: Habit[]
+  /** Há hábitos arquivados: sem nenhum ativo, o painel diz onde eles estão. */
+  hasArchived: boolean
   today: string
   calendar: HabitCalendar
   onNew: () => void
@@ -19,7 +21,16 @@ interface WeekPanelProps {
 }
 
 /** A semana de hoje: quanto falta para a meta de cada hábito, quantas vezes ele foi feito no mês, e o carimbo de hoje. */
-export function WeekPanel({ habits, today, calendar, onNew, onEdit, onExcuse, onSwap }: WeekPanelProps) {
+export function WeekPanel({
+  habits,
+  hasArchived,
+  today,
+  calendar,
+  onNew,
+  onEdit,
+  onExcuse,
+  onSwap,
+}: WeekPanelProps) {
   return (
     <section className={styles.panel} aria-labelledby="semana">
       <div className={styles.heading}>
@@ -31,7 +42,9 @@ export function WeekPanel({ habits, today, calendar, onNew, onEdit, onExcuse, on
 
       {habits.length === 0 ? (
         <p className={styles.empty}>
-          Nenhum hábito ainda. Cadastre o primeiro e diga quantas vezes por semana pretende fazer.
+          {hasArchived
+            ? 'Seus hábitos estão arquivados. Reative um na Visão do ano ou cadastre outro.'
+            : 'Nenhum hábito ainda. Cadastre o primeiro e diga quantas vezes por semana pretende fazer.'}
         </p>
       ) : (
         <>
