@@ -24,6 +24,7 @@ naquela área. Como registrar uma nova: [README.md](README.md).
 - [e2e em paralelo no mesmo banco](testes-e2e-paralelo-mesmo-banco.md): arquivos que dividem o banco rodam um por vez; o mesmo commit verde numa branch e vermelho em outra é interferência entre testes, não azar.
 - [Espera frouxa no roteiro de navegador](testes-espera-frouxa-no-roteiro-de-navegador.md): espere por algo que só existe depois da ação, no próprio item; falha intermitente se confirma atrasando a API, não repetindo.
 - [`elementFromPoint` e janela aberta](testes-elementfrompoint-ignora-o-aviso.md): ele pula o que está inerte e diz que o aviso sumiu; o que está à vista se confere por foto.
+- [Banco pronto antes da hora](testes-banco-pronto-antes-da-hora.md): com o volume vazio, o banco fica `healthy` e ainda reinicia; quem conecta nele tenta de novo, e o teste espera pela rede (`-h 127.0.0.1`).
 - [Suítes demais ao mesmo tempo](testes-suites-demais-ao-mesmo-tempo.md): com o Docker no ar, no máximo duas por vez e com `--maxWorkers`; tempo estourado pode ser só falta de CPU.
 
 ## Git e ferramentas

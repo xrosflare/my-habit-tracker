@@ -17,10 +17,6 @@ Nada pendente.
 
 ## Média
 
-- [ ] **Backup do banco** (infra). O volume `habits_pgdata` é a única cópia dos
-  dados. A Central tem a mesma pendência: vale uma rotina de `pg_dump` só para
-  as duas. *Origem:* criação do projeto (2026-12-26).
-
 - [ ] **Conferência nos navegadores automatizada** (frontend, CI). Chrome, Firefox
   e WebKit, de 280 px a 4K, são conferidos com um roteiro do Playwright que não
   está no repositório: nada no CI acusa uma tela quebrada num deles. Criar os

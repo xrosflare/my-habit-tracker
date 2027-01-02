@@ -15,7 +15,7 @@ pode ser arquivado sem perder a história.
 | ----------- | ---------------------------------------------------------------- |
 | `backend/`  | API em NestJS 12 + TypeORM + PostgreSQL (com `Dockerfile`)       |
 | `frontend/` | React 19 + Vite + React Router, servido por nginx no Docker      |
-| `database/` | Imagem do PostgreSQL (`Dockerfile` e script de inicialização)    |
+| `database/` | Imagem do PostgreSQL e a cópia diária do banco (`backup/`)       |
 | raiz        | `docker-compose.yml`, `.env.example` e scripts dos dois projetos |
 
 ## Como rodar
@@ -34,7 +34,7 @@ npm run docker:up        # ou: docker compose up -d --build
 
 Acesse http://localhost:8090. Os dados ficam num volume (`habits_pgdata`) e
 sobrevivem a `docker compose down`. Para apagar tudo, inclusive os dados:
-`docker compose down -v`.
+`docker compose down -v`. Há uma [cópia por dia](#cópia-de-segurança) fora do volume.
 
 ### Opção 2: desenvolvimento local (Node.js 24 e Docker)
 
@@ -265,12 +265,45 @@ cd backend
 npm run migration:generate -- src/database/migrations/NomeDaMudanca
 ```
 
+### Cópia de segurança
+
+Com o app no Docker, o serviço `backup` faz uma cópia do banco por dia, na pasta
+`BACKUP_DIR` do `.env` (padrão `~/Backups/habits`). De preferência, **em outro disco**.
+
+- **Quando:** no primeiro minuto do dia ou, com o computador desligado, assim que o Docker
+  voltar. Cada cópia só vale depois de abrir num PostgreSQL descartável.
+- **Quantas ficam:** as últimas 14 (`BACKUP_KEEP`) e a primeira de cada mês, para sempre.
+- **O que tem:** tudo, menos as sessões, que levam tokens da Central. O arquivo não é
+  cifrado, e tem os dados de todos os usuários.
+- **Está em dia?** `docker ps` mostra `habits-backup` como `healthy`. Se aparecer
+  `unhealthy`, não há cópia de hoje nem de ontem: veja o motivo em
+  `docker compose logs backup`.
+
+```bash
+npm run db:backup        # faz uma cópia agora, que nunca é apagada sozinha
+npm run db:backups       # mostra as cópias
+```
+
+Para restaurar, com o nome como aparece na lista:
+
+```bash
+docker compose stop backend
+docker compose exec backup backup.sh restore habits-2027-01-01.dump
+docker compose start backend
+```
+
+O banco volta a ser o da cópia, e todos entram de novo. O que havia nele antes vira outra
+cópia, `...-antes-de-restaurar.dump`, para desfazer do mesmo jeito. Se o volume foi
+apagado, rode `docker compose up -d` primeiro. Se o computador quebrou, instale o app em
+outro e ponha o arquivo na pasta `BACKUP_DIR` dele.
+
 ## Testes
 
 ```bash
 npm run lint
 npm test               # unitários do backend e testes do frontend
 npm run test:e2e       # API de ponta a ponta (precisa do banco: npm run db:up)
+npm run test:backup    # cópia e restauração, num banco descartável (Docker; no Windows, pelo Git Bash)
 npm run build
 ```
 
