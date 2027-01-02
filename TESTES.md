@@ -37,6 +37,7 @@ globais (`describe`, `vi`) não precisam de import; no frontend, importe de
 | Rota nova ou permissão | e2e: 401 sem sessão, 400 com entrada inválida, 404 para o dado de outra pessoa, sucesso para o dono |
 | Variável de ambiente | `config/env.spec.ts`: padrão, obrigatória faltando e valor inválido |
 | Migration | rode o e2e: `test/global-setup.ts` compila e aplica as migrations antes |
+| `database/backup/` | `test.sh`, com um PostgreSQL só dele: o que a cópia leva, quais são apagadas, a restauração e o que ela recusa |
 | Função pura em `lib/` | `*.test.ts`, com vazio, acento, pontuação e virada de mês e de ano |
 | Chamada em `api/client.ts` | `api/client.test.ts`: método, URL, corpo e a mensagem de erro que a tela mostra |
 | Tela | `App.test.tsx`: o app inteiro contra o `fakeServer`, pelo que a pessoa vê e faz. Tela, janela ou estado novo entra também em `hints.test.tsx`, que cobra a dica (`title`) do que não se explica sozinho |
@@ -92,6 +93,7 @@ npm run lint
 npm test
 npm run db:up && npm run test:e2e
 npm run build     # o tsc confere também os tipos dos testes do frontend
+npm run test:backup   # se mexeu em database/backup (no Windows, pelo Git Bash)
 ```
 
 O `test:e2e` recompila o `backend/dist`: não rode junto com `npm run build`.
@@ -109,7 +111,7 @@ mesmo checklist em todo push e em todo PR para `develop` e `main`:
 | Backend (lint, unitários, build) | `npm run lint`, `npm test` e `npm run build` no `backend/` |
 | Frontend (lint, testes, build) | o mesmo no `frontend/` |
 | Backend e2e | `npm run test:e2e` contra o PostgreSQL do `database/` |
-| Docker (imagens e teste de fumaça) | constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a entrada do modo DEV fechada, a página que explica a Central fora do ar, o aviso de saída falso recusado e a proteção contra CSRF; depois, com `LAN_HOST`, o https no IP da máquina: certificado, redirecionamento e só o site à vista |
+| Docker (imagens e teste de fumaça) | roda o `test:backup`; constrói e sobe tudo com `NODE_ENV=production` e confere pelo nginx a API, o site, o fallback da SPA, o 401 sem sessão, a entrada do modo DEV fechada, a página que explica a Central fora do ar, o aviso de saída falso recusado e a proteção contra CSRF; depois, com `LAN_HOST`, o https no IP da máquina: certificado, redirecionamento e só o site à vista; por fim, a cópia do dia e a restauração do banco do app |
 
 - Um PR só está pronto com os quatro jobs verdes. Se o CI falhar, corrija na
   mesma branch e registre a lição em `aprendizado/`.
